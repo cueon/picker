@@ -1,0 +1,66 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Footer } from "@/components/Footer";
+import Link from "next/link";
+import { type SituationSummary, type Status, getSituations, getStatus } from "@/lib/api";
+import { parseItems, receiptHref } from "@/lib/items";
+
+export default function Home() {
+  const router = useRouter();
+  const [text, setText] = useState("");
+  const [situations, setSituations] = useState<SituationSummary[]>([]);
+  const [status, setStatus] = useState<Status | null>(null);
+
+  useEffect(() => {
+    getSituations()
+      .then((r) => setSituations(r.situations))
+      .catch(() => setSituations([]));
+    getStatus()
+      .then(setStatus)
+      .catch(() => setStatus(null));
+  }, []);
+
+  const items = parseItems(text);
+
+  return (
+    <>
+      <h1>뭐 사지? AI한테 물어봤어요</h1>
+      <p className="lead">이사, 입학, 캠핑처럼 한꺼번에 살 게 많을 때, 항목마다 AI가 꼽은 브랜드를 한 장으로 모아 드려요.</p>
+
+      {status && !status.ready && (
+        <p className="hint" role="status">
+          순위 데이터를 처음 모으는 중이에요. 몇 분 뒤에 다시 와 주세요.
+        </p>
+      )}
+
+      <div className="cards">
+        {situations.map((s) => (
+          <Link key={s.id} className="card" href={`/situation/?id=${encodeURIComponent(s.id)}`}>
+            <strong>{s.name}</strong>
+            <span>{s.desc}</span>
+            <span className="count">{s.count}개 항목</span>
+          </Link>
+        ))}
+      </div>
+
+      <h2 className="section">내 물건은 AI 순위 몇 위일까?</h2>
+      <label htmlFor="items" className="hint">
+        쉼표나 줄바꿈으로 구분해 주세요 (최대 20개)
+      </label>
+      <textarea
+        id="items"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="예: 넷플릭스, 쿠팡플레이, 컴포즈커피"
+      />
+      <div className="actions">
+        <button className="btn" disabled={items.length === 0} onClick={() => router.push(receiptHref(items))}>
+          영수증 뽑기
+        </button>
+      </div>
+      <Footer week={status?.week} />
+    </>
+  );
+}
