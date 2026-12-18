@@ -170,6 +170,9 @@ func TestSituationResult(t *testing.T) {
 	if items[1].(map[string]any)["found"] != false {
 		t.Fatalf("a category missing from the snapshot must be reported, got %v", items[1])
 	}
+	if _, ok := out["favorites"].([]any); !ok {
+		t.Fatalf("favorites must always be a list, got %v", out["favorites"])
+	}
 	if rec, _ := do(t, h, "GET", "/api/situations/none", ""); rec.Code != 404 {
 		t.Fatalf("unknown situation status = %d, want 404", rec.Code)
 	}
