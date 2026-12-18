@@ -3,26 +3,19 @@
 import { toPng } from "html-to-image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useRef } from "react";
 import { Footer } from "@/components/Footer";
-import { type SituationResult, getSituation } from "@/lib/api";
+import { ErrorBox, Loading } from "@/components/StateViews";
+import { TrendMark } from "@/components/TrendMark";
+import { getSituation } from "@/lib/api";
+import { favoriteText } from "@/lib/favorite";
 import { shopHref } from "@/lib/shop";
+import { useLoad } from "@/lib/useLoad";
 
 function SituationView() {
   const id = useSearchParams().get("id") ?? "";
   const paper = useRef<HTMLDivElement>(null);
-  const [data, setData] = useState<SituationResult | null>(null);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (!id) {
-      setError("상황을 찾지 못했어요.");
-      return;
-    }
-    getSituation(id)
-      .then(setData)
-      .catch((e: Error) => setError(e.message));
-  }, [id]);
+  const { data, error, retryable, retry } = useLoad(() => getSituation(id), id);
 
   async function save() {
     if (!paper.current) return;
@@ -38,21 +31,28 @@ function SituationView() {
     a.click();
   }
 
-  if (error) {
-    return (
-      <>
-        <p className="error" role="alert">{error}</p>
-        <Link className="btn ghost" href="/">처음으로</Link>
-      </>
-    );
-  }
-  if (!data) return <p className="hint">목록을 만드는 중…</p>;
+  if (!id) return <ErrorBox message="상황을 찾지 못했어요." />;
+  if (error) return <ErrorBox message={error} onRetry={retryable ? retry : undefined} />;
+  if (!data) return <Loading label="목록을 만드는 중" />;
 
   return (
     <>
       <div className="paper" ref={paper}>
         <h2>{data.name} 준비물</h2>
         <div className="sub">AI 추천, 기준 {data.week}</div>
+
+        {data.favorites.length > 0 && (
+          <div className="favorite">
+            <div className="favorite-label">이 상황에서 AI가 가장 자주 꼽은 브랜드</div>
+            <div className="favorite-main">{favoriteText(data.favorites[0], data.found)}</div>
+            {data.favorites.length > 1 && (
+              <div className="favorite-rest">
+                {data.favorites.slice(1).map((f) => favoriteText(f, data.found)).join(" / ")}
+              </div>
+            )}
+          </div>
+        )}
+
         <hr className="rule" />
         {data.items.map((item) => (
           <div className="item" key={item.label}>
@@ -62,7 +62,8 @@ function SituationView() {
                 <div className="row pick" key={p.brandId}>
                   <span>
                     {p.rank}위{" "}
-                    <Link href={`/brand/?id=${encodeURIComponent(p.brandId)}`}>{p.name}</Link>
+                    <Link href={`/brand/?id=${encodeURIComponent(p.brandId)}`}>{p.name}</Link>{" "}
+                    <TrendMark trend={p.trend} rank={p.rank} prevRank={p.prevRank} />
                   </span>
                   {!item.service && (
                     <a
@@ -92,11 +93,18 @@ function SituationView() {
       </div>
 
       <div className="actions">
-        <button className="btn" onClick={save}>이미지로 저장</button>
-        <Link className="btn ghost" href="/">다른 상황 보기</Link>
+        <button className="btn" onClick={save}>
+          이미지로 저장
+        </button>
+        <Link className="btn ghost" href="/">
+          다른 상황 보기
+        </Link>
       </div>
       <p className="hint">
-        AI가 많이 꼽은 브랜드 순서예요. 가격과 후기는 쇼핑몰에서 확인해 주세요. 브랜드 이름을 누르면 그 브랜드의 명함을 볼 수 있어요.
+        {data.prevWeek
+          ? `▲▼는 ${data.prevWeek} 대비 순위 변화예요. `
+          : "순위 변화는 다음 주 수집부터 보여 드려요. "}
+        가격과 후기는 쇼핑몰에서 확인해 주세요. 브랜드 이름을 누르면 그 브랜드의 명함을 볼 수 있어요.
       </p>
       <Footer week={data.week} />
     </>
@@ -105,7 +113,7 @@ function SituationView() {
 
 export default function SituationPage() {
   return (
-    <Suspense fallback={<p className="hint">불러오는 중…</p>}>
+    <Suspense fallback={<Loading label="불러오는 중" />}>
       <SituationView />
     </Suspense>
   );

@@ -2,36 +2,22 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense } from "react";
 import { Footer } from "@/components/Footer";
-import { type Card, getBrand } from "@/lib/api";
+import { ErrorBox, Loading } from "@/components/StateViews";
+import { TrendMark } from "@/components/TrendMark";
+import { getBrand } from "@/lib/api";
+import { useLoad } from "@/lib/useLoad";
 
 function BrandView() {
   const id = useSearchParams().get("id") ?? "";
-  const [data, setData] = useState<{ week: string; card: Card } | null>(null);
-  const [error, setError] = useState("");
+  const { data, error, retryable, retry } = useLoad(() => getBrand(id), id);
 
-  useEffect(() => {
-    if (!id) {
-      setError("브랜드를 찾지 못했어요.");
-      return;
-    }
-    getBrand(id)
-      .then(setData)
-      .catch((e: Error) => setError(e.message));
-  }, [id]);
+  if (!id) return <ErrorBox message="브랜드를 찾지 못했어요." />;
+  if (error) return <ErrorBox message={error} onRetry={retryable ? retry : undefined} />;
+  if (!data) return <Loading label="명함을 만드는 중" />;
 
-  if (error) {
-    return (
-      <>
-        <p className="error" role="alert">{error}</p>
-        <Link className="btn ghost" href="/">처음으로</Link>
-      </>
-    );
-  }
-  if (!data) return <p className="hint">불러오는 중…</p>;
-
-  const { card, week } = data;
+  const { card, week, prevWeek } = data;
   const worst = Math.max(...card.appearances.map((a) => a.rank), 5);
 
   return (
@@ -46,7 +32,9 @@ function BrandView() {
           <div key={a.category} style={{ padding: "6px 0" }}>
             <div className="row" style={{ padding: 0 }}>
               <span>{a.categoryName}</span>
-              <span className="rank">{a.rank}위</span>
+              <span className="rank">
+                {a.rank}위 <TrendMark trend={a.trend} rank={a.rank} prevRank={a.prevRank} />
+              </span>
             </div>
             <div className="bar" aria-hidden="true">
               <span style={{ width: `${(1 - (a.rank - 1) / worst) * 100}%` }} />
@@ -68,8 +56,11 @@ function BrandView() {
         <div className="source">출처: GenRank.com</div>
       </div>
       <div className="actions">
-        <Link className="btn ghost" href="/">다른 물건 보기</Link>
+        <Link className="btn ghost" href="/">
+          처음으로
+        </Link>
       </div>
+      {prevWeek && <p className="hint">▲▼는 {prevWeek} 대비 순위 변화예요.</p>}
       <Footer week={week} />
     </>
   );
@@ -77,7 +68,7 @@ function BrandView() {
 
 export default function BrandPage() {
   return (
-    <Suspense fallback={<p className="hint">불러오는 중…</p>}>
+    <Suspense fallback={<Loading label="불러오는 중" />}>
       <BrandView />
     </Suspense>
   );

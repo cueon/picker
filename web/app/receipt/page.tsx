@@ -3,27 +3,19 @@
 import { toPng } from "html-to-image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useRef } from "react";
 import { Footer } from "@/components/Footer";
-import { type Receipt, makeReceipt } from "@/lib/api";
+import { ErrorBox, Loading } from "@/components/StateViews";
+import { TrendMark } from "@/components/TrendMark";
+import { makeReceipt } from "@/lib/api";
+import { useLoad } from "@/lib/useLoad";
 
 function ReceiptView() {
   const params = useSearchParams();
   const key = params.getAll("i").join("\n");
   const paper = useRef<HTMLDivElement>(null);
-  const [receipt, setReceipt] = useState<Receipt | null>(null);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    const items = key ? key.split("\n") : [];
-    if (items.length === 0) {
-      setError("물건을 하나 이상 입력해 주세요.");
-      return;
-    }
-    makeReceipt(items)
-      .then(setReceipt)
-      .catch((e: Error) => setError(e.message));
-  }, [key]);
+  const items = key ? key.split("\n") : [];
+  const { data: receipt, error, retryable, retry } = useLoad(() => (items.length ? makeReceipt(items) : Promise.reject(new Error("물건을 하나 이상 입력해 주세요."))), key);
 
   async function save() {
     if (!paper.current) return;
@@ -34,15 +26,8 @@ function ReceiptView() {
     a.click();
   }
 
-  if (error) {
-    return (
-      <>
-        <p className="error" role="alert">{error}</p>
-        <Link className="btn ghost" href="/">처음으로</Link>
-      </>
-    );
-  }
-  if (!receipt) return <p className="hint">영수증을 뽑는 중…</p>;
+  if (error) return <ErrorBox message={error} onRetry={items.length && retryable ? retry : undefined} />;
+  if (!receipt) return <Loading label="영수증을 뽑는 중" />;
 
   return (
     <>
@@ -79,7 +64,15 @@ function ReceiptView() {
               )}
             </div>
             <div className="rank">
-              {l.status === "matched" && l.best ? `${l.best.rank}위` : l.status === "suggest" ? "확인 필요" : "순위 밖"}
+              {l.status === "matched" && l.best ? (
+                <>
+                  {l.best.rank}위 <TrendMark trend={l.best.trend} rank={l.best.rank} prevRank={l.best.prevRank} />
+                </>
+              ) : l.status === "suggest" ? (
+                "확인 필요"
+              ) : (
+                "순위 밖"
+              )}
             </div>
           </div>
         ))}
@@ -94,10 +87,17 @@ function ReceiptView() {
       </div>
 
       <div className="actions">
-        <button className="btn" onClick={save}>이미지로 저장</button>
-        <Link className="btn ghost" href="/">다시 뽑기</Link>
+        <button className="btn" onClick={save}>
+          이미지로 저장
+        </button>
+        <Link className="btn ghost" href="/">
+          다시 뽑기
+        </Link>
       </div>
-      <p className="hint">줄의 이름을 누르면 그 브랜드의 명함을 볼 수 있어요.</p>
+      <p className="hint">
+        {receipt.prevWeek ? `▲▼는 ${receipt.prevWeek} 대비 순위 변화예요. ` : ""}
+        줄의 이름을 누르면 그 브랜드의 명함을 볼 수 있어요.
+      </p>
       <Footer week={receipt.week} />
     </>
   );
@@ -105,9 +105,8 @@ function ReceiptView() {
 
 export default function ReceiptPage() {
   return (
-    <Suspense fallback={<p className="hint">불러오는 중…</p>}>
+    <Suspense fallback={<Loading label="불러오는 중" />}>
       <ReceiptView />
     </Suspense>
   );
 }
-

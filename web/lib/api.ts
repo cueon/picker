@@ -1,5 +1,13 @@
+export type Trend = "up" | "down" | "same" | "new";
+
 export type Brand = { id: string; name: string };
-export type Appearance = { category: string; categoryName: string; rank: number };
+export type Appearance = {
+  category: string;
+  categoryName: string;
+  rank: number;
+  trend?: Trend;
+  prevRank?: number;
+};
 
 export type ReceiptLine = {
   input: string;
@@ -12,6 +20,7 @@ export type ReceiptLine = {
 
 export type Receipt = {
   week: string;
+  prevWeek?: string;
   lines: ReceiptLine[];
   summary: { matched: number; total: number };
 };
@@ -25,7 +34,14 @@ export type Card = {
 };
 
 export type SituationSummary = { id: string; name: string; desc: string; count: number };
-export type Pick = { rank: number; brandId: string; name: string };
+export type Pick = {
+  rank: number;
+  brandId: string;
+  name: string;
+  trend?: Trend;
+  prevRank?: number;
+};
+export type Favorite = { brandId: string; name: string; count: number };
 export type SituationItem = {
   label: string;
   categoryName?: string;
@@ -35,17 +51,39 @@ export type SituationItem = {
 };
 export type SituationResult = {
   week: string;
+  prevWeek?: string;
   id: string;
   name: string;
   desc: string;
   items: SituationItem[];
   found: number;
+  favorites: Favorite[];
 };
 
+/** An answer the server gave on purpose; retrying a 4xx would only get the same answer. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+/** Worth trying again: the network failed or the server had a problem, not the request. */
+export function isRetryable(e: Error): boolean {
+  return !(e instanceof ApiError) || e.status >= 500;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, init);
+  let res: Response;
+  try {
+    res = await fetch(path, init);
+  } catch {
+    throw new Error("서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.");
+  }
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error ?? "요청에 실패했어요. 잠시 후 다시 시도해 주세요.");
+  if (!res.ok) throw new ApiError(body.error ?? "요청에 실패했어요. 잠시 후 다시 시도해 주세요.", res.status);
   return body as T;
 }
 
@@ -61,8 +99,8 @@ export const makeReceipt = (items: string[]) =>
   });
 
 export const getBrand = (id: string) =>
-  request<{ week: string; card: Card }>(`/api/brands/${encodeURIComponent(id)}`);
+  request<{ week: string; prevWeek?: string; card: Card }>(`/api/brands/${encodeURIComponent(id)}`);
 
-export type Status = { ready: boolean; week?: string; brands?: number; categories?: number };
+export type Status = { ready: boolean; week?: string; prevWeek?: string; brands?: number; categories?: number };
 
 export const getStatus = () => request<Status>("/api/status");

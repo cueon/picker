@@ -1,28 +1,23 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { Footer } from "@/components/Footer";
 import Link from "next/link";
-import { type SituationSummary, type Status, getSituations, getStatus } from "@/lib/api";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Footer } from "@/components/Footer";
+import { ErrorBox, Loading } from "@/components/StateViews";
+import { type Status, getSituations, getStatus } from "@/lib/api";
 import { parseItems, receiptHref } from "@/lib/items";
+import { useLoad } from "@/lib/useLoad";
 
 export default function Home() {
   const router = useRouter();
   const [text, setText] = useState("");
-  const [situations, setSituations] = useState<SituationSummary[]>([]);
-  const [status, setStatus] = useState<Status | null>(null);
-
-  useEffect(() => {
-    getSituations()
-      .then((r) => setSituations(r.situations))
-      .catch(() => setSituations([]));
-    getStatus()
-      .then(setStatus)
-      .catch(() => setStatus(null));
-  }, []);
+  const list = useLoad(getSituations, "situations");
+  // 상태는 안내 문구에만 쓰므로, 못 받아도 화면을 막지 않는다.
+  const status = useLoad<Status>(() => getStatus().catch(() => ({ ready: true })), "status").data;
 
   const items = parseItems(text);
+  const situations = list.data?.situations ?? [];
 
   return (
     <>
@@ -35,15 +30,23 @@ export default function Home() {
         </p>
       )}
 
-      <div className="cards">
-        {situations.map((s) => (
-          <Link key={s.id} className="card" href={`/situation/?id=${encodeURIComponent(s.id)}`}>
-            <strong>{s.name}</strong>
-            <span>{s.desc}</span>
-            <span className="count">{s.count}개 항목</span>
-          </Link>
-        ))}
-      </div>
+      {list.error ? (
+        <ErrorBox message={list.error} onRetry={list.retryable ? list.retry : undefined} />
+      ) : !list.data ? (
+        <Loading label="상황 목록을 불러오는 중" />
+      ) : situations.length === 0 ? (
+        <p className="hint">상황 목록을 준비하고 있어요. 아래에서 내 물건 순위를 먼저 확인해 보세요.</p>
+      ) : (
+        <div className="cards">
+          {situations.map((s) => (
+            <Link key={s.id} className="card" href={`/situation/?id=${encodeURIComponent(s.id)}`}>
+              <strong>{s.name}</strong>
+              <span>{s.desc}</span>
+              <span className="count">{s.count}개 항목</span>
+            </Link>
+          ))}
+        </div>
+      )}
 
       <h2 className="section">내 물건은 AI 순위 몇 위일까?</h2>
       <label htmlFor="items" className="hint">
