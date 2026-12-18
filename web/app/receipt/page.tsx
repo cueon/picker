@@ -60,7 +60,7 @@ function ReceiptView() {
               )}
               {l.status === "matched" && l.best && (
                 <span className="note">
-                  {l.brand && l.brand.name !== l.input ? `${l.brand.name} · ` : ""}
+                  {l.brand && l.brand.name !== l.input ? `${l.brand.name}, ` : ""}
                   {l.best.categoryName}
                   {l.categories && l.categories > 1 ? ` 외 ${l.categories - 1}곳` : ""}
                 </span>

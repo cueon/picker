@@ -52,7 +52,7 @@ function SituationView() {
     <>
       <div className="paper" ref={paper}>
         <h2>{data.name} 준비물</h2>
-        <div className="sub">AI 추천 · 기준 {data.week}</div>
+        <div className="sub">AI 추천, 기준 {data.week}</div>
         <hr className="rule" />
         {data.items.map((item) => (
           <div className="item" key={item.label}>

@@ -39,7 +39,7 @@ function BrandView() {
       <div className="paper">
         <h2>{card.name}</h2>
         <div className="sub">
-          AI 순위 {card.summary.categories}곳 · 1위 {card.summary.firstPlace}곳 · 평균 {card.summary.avgRank.toFixed(1)}위
+          AI 순위 {card.summary.categories}곳, 1위 {card.summary.firstPlace}곳, 평균 {card.summary.avgRank.toFixed(1)}위
         </div>
         <hr className="rule" />
         {card.appearances.map((a) => (
