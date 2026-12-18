@@ -5,6 +5,9 @@ RUN npm install -g pnpm@11.4.0
 COPY web/package.json web/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY web/ ./
+# Address the site is served from; link previews need an absolute image URL.
+ARG NEXT_PUBLIC_SITE_URL
+ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 RUN pnpm build
 
 # 2) build the Go binary with the UI embedded
