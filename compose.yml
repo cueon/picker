@@ -1,0 +1,12 @@
+# Local PostgreSQL only. Run the server with `go run ./cmd/server`.
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: picklist
+      POSTGRES_PASSWORD: picklist
+      POSTGRES_DB: picklist
+    ports: ["5432:5432"]
+    volumes: [dbdata:/var/lib/postgresql]
+volumes:
+  dbdata:

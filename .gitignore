@@ -1,0 +1,20 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# Go
+/bin/
+*.test
+*.out
+
+# web
+web/node_modules/
+web/.next/
+web/out/*
+!web/out/.gitkeep
+web/next-env.d.ts
+web/*.tsbuildinfo
+
+# probe output
+probe-out/
