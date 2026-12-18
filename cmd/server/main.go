@@ -1,0 +1,138 @@
+// Command server serves the receipt and brand-card UI and keeps the ranking
+// snapshot fresh.
+package main
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"picklist/internal/api"
+	"picklist/internal/catalog"
+	"picklist/internal/collector"
+	"picklist/internal/genrank"
+	"picklist/internal/snapshot"
+	"picklist/internal/store"
+	"picklist/web"
+)
+
+type config struct {
+	Addr          string
+	DatabaseURL   string
+	APIKey        string
+	APIBase       string
+	DataDir       string
+	CallInterval  time.Duration
+	CheckInterval time.Duration
+}
+
+func loadConfig() config {
+	return config{
+		Addr:          ":" + env("PORT", "8080"),
+		DatabaseURL:   os.Getenv("DATABASE_URL"),
+		APIKey:        os.Getenv("GENRANK_API_KEY"),
+		APIBase:       env("GENRANK_BASE_URL", "https://www.genrank.com"),
+		DataDir:       env("DATA_DIR", "data"),
+		CallInterval:  duration("COLLECT_CALL_INTERVAL", 3*time.Second), // 20 calls/min
+		CheckInterval: duration("COLLECT_CHECK_INTERVAL", time.Hour),
+	}
+}
+
+func main() {
+	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	if err := run(log); err != nil {
+		log.Error("fatal", "err", err)
+		os.Exit(1)
+	}
+}
+
+func run(log *slog.Logger) error {
+	cfg := loadConfig()
+	if cfg.DatabaseURL == "" {
+		return errors.New("DATABASE_URL is required")
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	st, err := store.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+
+	aliases, err := catalog.LoadAliases(cfg.DataDir + "/aliases.yml")
+	if err != nil {
+		return err
+	}
+	situations, err := catalog.LoadSituations(cfg.DataDir + "/situations.yml")
+	if err != nil {
+		return err
+	}
+	fallbackSlugs, err := catalog.LoadSlugs(cfg.DataDir + "/categories.txt")
+	if err != nil {
+		return err
+	}
+
+	holder := &snapshot.Holder{}
+	refresher := &snapshot.Refresher{
+		Source: st, Aliases: aliases, Holder: holder,
+		Now: time.Now, Every: cfg.CheckInterval, Log: log,
+	}
+	if err := refresher.Reload(ctx); err != nil {
+		return err
+	}
+	if cfg.APIKey == "" {
+		log.Warn("GENRANK_API_KEY not set: serving stored data only")
+	} else {
+		client := genrank.NewClient(cfg.APIBase, cfg.APIKey)
+		refresher.Runner = &collector.Collector{
+			Source: client, Store: st,
+			Interval: cfg.CallInterval, Backoff: time.Minute, Log: log,
+		}
+		refresher.Slugs = func(ctx context.Context) []string {
+			return collector.ResolveSlugs(ctx, client, fallbackSlugs, log)
+		}
+		go refresher.Run(ctx)
+	}
+
+	webFS, err := fs.Sub(web.Out, "out")
+	if err != nil {
+		return err
+	}
+	srv := &http.Server{
+		Addr:              cfg.Addr,
+		Handler:           (&api.Handler{State: holder, Situations: situations, Web: webFS}).Routes(),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+	go func() {
+		<-ctx.Done()
+		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(shutdown)
+	}()
+	log.Info("listening", "addr", cfg.Addr)
+	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}
+
+func env(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
+}
+
+func duration(key string, def time.Duration) time.Duration {
+	if d, err := time.ParseDuration(os.Getenv(key)); err == nil && d > 0 {
+		return d
+	}
+	return def
+}
