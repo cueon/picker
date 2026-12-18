@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"picklist/internal/genrank"
+	"picklist/infrastructure/genrank"
 )
 
 func main() {
@@ -52,7 +52,7 @@ func main() {
 		os.Exit(1)
 	}
 	_ = os.WriteFile(filepath.Join("probe-out", slug+".json"), raw, 0o644)
-	fmt.Printf("  category=%q entries=%d bytes=%d\n", parsed.Category, len(parsed.Rankings), len(raw))
+	fmt.Printf("  category=%q entries=%d bytes=%d\n", parsed.Name, len(parsed.Entries), len(raw))
 	fmt.Println("  body:", truncate(string(raw), 600))
 
 	fmt.Println("== 3. rate-limit headers")

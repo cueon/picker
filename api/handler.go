@@ -1,0 +1,151 @@
+// Package api serves the JSON endpoints and the embedded web UI.
+package api
+
+import (
+	"encoding/json"
+	"io/fs"
+	"net/http"
+
+	"picklist/application/snapshot"
+	"picklist/domain/match"
+	"picklist/domain/receipt"
+	"picklist/domain/situation"
+)
+
+const (
+	maxBodyBytes = 8 << 10
+	searchLimit  = 8
+)
+
+// Provider returns the snapshot to answer with, or nil before the first one is ready.
+type Provider interface{ Current() *snapshot.State }
+
+type Handler struct {
+	State      Provider
+	Situations []situation.Situation
+	Web        fs.FS // static export of the web UI; may be nil in tests
+}
+
+func (h *Handler) Routes() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ok")) })
+	mux.HandleFunc("GET /api/status", h.status)
+	mux.HandleFunc("GET /api/situations", h.situations)
+	mux.HandleFunc("GET /api/situations/{id}", h.situation)
+	mux.HandleFunc("GET /api/brands/search", h.search)
+	mux.HandleFunc("GET /api/brands/{id}", h.brand)
+	mux.HandleFunc("POST /api/receipt", h.receipt)
+	if h.Web != nil {
+		mux.Handle("/", http.FileServerFS(h.Web))
+	}
+	return mux
+}
+
+func (h *Handler) ready(w http.ResponseWriter) *snapshot.State {
+	s := h.State.Current()
+	if s == nil {
+		writeError(w, http.StatusServiceUnavailable, "순위 데이터를 준비하는 중입니다. 잠시 후 다시 시도해 주세요.")
+	}
+	return s
+}
+
+func (h *Handler) status(w http.ResponseWriter, _ *http.Request) {
+	s := h.State.Current()
+	if s == nil {
+		writeJSON(w, http.StatusOK, map[string]any{"ready": false})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ready": true, "week": s.Week, "brands": s.Index.Len(), "categories": s.Index.Categories(),
+	})
+}
+
+func (h *Handler) situations(w http.ResponseWriter, _ *http.Request) {
+	type summary struct {
+		situation.Situation
+		Count int `json:"count"`
+	}
+	list := make([]summary, 0, len(h.Situations))
+	for _, s := range h.Situations {
+		list = append(list, summary{s, len(s.Items)})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"situations": list})
+}
+
+func (h *Handler) situation(w http.ResponseWriter, r *http.Request) {
+	s := h.ready(w)
+	if s == nil {
+		return
+	}
+	id := r.PathValue("id")
+	for _, sit := range h.Situations {
+		if sit.ID == id {
+			writeJSON(w, http.StatusOK, struct {
+				Week string `json:"week"`
+				situation.Result
+			}{s.Week, situation.Build(sit, s.Index)})
+			return
+		}
+	}
+	writeError(w, http.StatusNotFound, "찾을 수 없는 상황이에요.")
+}
+
+func (h *Handler) search(w http.ResponseWriter, r *http.Request) {
+	s := h.ready(w)
+	if s == nil {
+		return
+	}
+	results := s.Matcher.Search(r.URL.Query().Get("q"), searchLimit)
+	if results == nil {
+		results = []match.Brand{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"week": s.Week, "results": results})
+}
+
+func (h *Handler) brand(w http.ResponseWriter, r *http.Request) {
+	s := h.ready(w)
+	if s == nil {
+		return
+	}
+	card, ok := s.Index.Card(r.PathValue("id"))
+	if !ok {
+		writeError(w, http.StatusNotFound, "이 브랜드는 AI 순위에서 찾지 못했어요.")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"week": s.Week, "card": card})
+}
+
+type receiptRequest struct {
+	Items []string `json:"items"`
+}
+
+func (h *Handler) receipt(w http.ResponseWriter, r *http.Request) {
+	s := h.ready(w)
+	if s == nil {
+		return
+	}
+	var req receiptRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes)).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "요청 형식이 올바르지 않아요.")
+		return
+	}
+	items := receipt.Clean(req.Items)
+	if len(items) == 0 {
+		writeError(w, http.StatusBadRequest, "물건을 하나 이상 입력해 주세요.")
+		return
+	}
+	writeJSON(w, http.StatusOK, struct {
+		Week string `json:"week"`
+		receipt.Receipt
+	}{s.Week, receipt.Build(items, s.Matcher, s.Index)})
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeError(w http.ResponseWriter, status int, msg string) {
+	writeJSON(w, status, map[string]string{"error": msg})
+}

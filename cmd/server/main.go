@@ -13,12 +13,12 @@ import (
 	"syscall"
 	"time"
 
-	"picklist/internal/api"
-	"picklist/internal/catalog"
-	"picklist/internal/collector"
-	"picklist/internal/genrank"
-	"picklist/internal/snapshot"
-	"picklist/internal/store"
+	"picklist/api"
+	"picklist/application/collector"
+	"picklist/application/snapshot"
+	"picklist/infrastructure/catalog"
+	"picklist/infrastructure/genrank"
+	"picklist/infrastructure/store"
 	"picklist/web"
 )
 

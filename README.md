@@ -7,27 +7,41 @@
 ## 구조
 
 ```
-cmd/server         진입점: 설정과 조립만
-cmd/probe          API 키 확인용 도구
-internal/genrank   GenRank API 클라이언트, 응답 파싱
-internal/collector 카테고리 수집(호출 간격, 429 재시도, 이어받기), 카테고리 목록 결정
-internal/store     PostgreSQL 저장(스냅샷, 원본 응답 JSONB), goose 마이그레이션
-internal/snapshot  원본 → 메모리 상태 조립, 교체, 주 단위 갱신 판단
-internal/match     이름 정규화, 별칭, 부분 일치, 오타 후보 (순수)
-internal/index     브랜드 기준 색인, 명함 요약, 함께 나오는 브랜드 (순수)
-internal/receipt   영수증 줄 판정 (순수)
-internal/situation 상황 체크리스트 → 항목별 상위 브랜드 (순수)
-internal/api       JSON API와 정적 UI 서빙
-internal/catalog   data/ 파일 로더(별칭, 상황, 카테고리 slug)
-internal/testdb    통합 테스트용 임시 PostgreSQL 데이터베이스
-internal/integration 수집 → 저장 → 색인 → API 전체 흐름 테스트
-web                Next.js 정적 export (빌드 결과를 바이너리에 embed)
-data               별칭(aliases.yml), 상황 목록(situations.yml), 수집 대상(categories.txt)
+cmd/                      실행 파일 (설정을 읽고 조립만 한다)
+  server/                 서비스 본체
+  probe/                  API 키를 받은 직후 응답 형태를 확인하는 도구
+domain/                   서비스의 규칙. DB, HTTP, 파일을 모른다
+  ranking/                GenRank가 주는 순위 데이터의 모양
+  match/                  이름 정규화, 별칭, 부분 일치, 오타 후보
+  index/                  브랜드 기준 색인, 명함 요약, 함께 나오는 브랜드
+  receipt/                내 물건 영수증 줄 판정
+  situation/              상황 체크리스트 (자취 시작 등) 판정
+application/             주간 흐름
+  collector/              카테고리 수집 (호출 간격, 429 재시도, 이어받기)
+  snapshot/               원본 순위를 메모리 상태로 만들고 교체, 주 단위 갱신 판단
+infrastructure/           바깥 세계와 닿는 곳
+  genrank/                GenRank API 클라이언트
+  store/                  PostgreSQL 저장 (스냅샷, 원본 응답 JSONB), 마이그레이션
+  catalog/                data/ 파일 로더
+api/                      JSON API와 정적 화면 서빙
+web/                      Next.js 화면 (빌드 결과를 서버에 embed)
+data/                     별칭, 상황 목록, 수집 대상 카테고리
+test/                     통합 테스트, 임시 DB 도구, 폴더 의존 규칙 테스트
 ```
 
 데이터 흐름: `genrank → collector → store(원본 JSON) → snapshot(메모리 색인) → api → web`
 
-의존은 한 방향입니다. `match`, `index`, `receipt`는 DB와 HTTP를 모르고, 저장소와 API 클라이언트는 쓰는 쪽(`collector`, `snapshot`)이 정의한 인터페이스로만 연결됩니다.
+의존은 안쪽으로만 향합니다.
+
+| 폴더 | import 할 수 있는 곳 |
+|---|---|
+| `domain` | `domain` 안만 |
+| `application` | `domain` |
+| `infrastructure` | `domain`, `application` (application이 정의한 인터페이스를 구현) |
+| `api` | `domain`, `application` |
+| `cmd` | 전부 |
+
+이 규칙은 `test/architecture`가 검사하므로, 어긴 import가 들어오면 테스트가 실패합니다.
 
 ## 실행
 

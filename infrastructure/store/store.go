@@ -1,0 +1,131 @@
+// Package store keeps snapshots in PostgreSQL. Only raw API responses are
+// stored; the brand index is rebuilt from them in memory (a few thousand
+// names), which keeps the schema to two tables.
+package store
+
+import (
+	"context"
+	"embed"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
+
+	"picklist/application/snapshot"
+)
+
+//go:embed migrations/*.sql
+var migrations embed.FS
+
+type Store struct{ pool *pgxpool.Pool }
+
+// Open connects and applies pending migrations.
+func Open(ctx context.Context, dsn string) (*Store, error) {
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		return nil, err
+	}
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		return nil, err
+	}
+	if err := migrate(pool); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("migrate: %w", err)
+	}
+	return &Store{pool: pool}, nil
+}
+
+func (s *Store) Close() { s.pool.Close() }
+
+func migrate(pool *pgxpool.Pool) error {
+	db := stdlib.OpenDBFromPool(pool)
+	defer db.Close()
+	goose.SetBaseFS(migrations)
+	if err := goose.SetDialect("postgres"); err != nil {
+		return err
+	}
+	return goose.Up(db, "migrations")
+}
+
+func (s *Store) OpenSnapshot(ctx context.Context, week string) (int64, error) {
+	var id int64
+	err := s.pool.QueryRow(ctx,
+		`SELECT id FROM snapshot WHERE week = $1 AND status = 'running'`, week).Scan(&id)
+	if err == nil {
+		return id, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return 0, err
+	}
+	err = s.pool.QueryRow(ctx,
+		`INSERT INTO snapshot (week) VALUES ($1) RETURNING id`, week).Scan(&id)
+	return id, err
+}
+
+func (s *Store) Collected(ctx context.Context, snapshotID int64) (map[string]bool, error) {
+	rows, err := s.pool.Query(ctx, `SELECT slug FROM ranking_raw WHERE snapshot_id = $1`, snapshotID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var slug string
+		if err := rows.Scan(&slug); err != nil {
+			return nil, err
+		}
+		out[slug] = true
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) SaveRaw(ctx context.Context, snapshotID int64, slug string, payload []byte) error {
+	_, err := s.pool.Exec(ctx, `
+		INSERT INTO ranking_raw (snapshot_id, slug, payload) VALUES ($1, $2, $3)
+		ON CONFLICT (snapshot_id, slug) DO UPDATE SET payload = EXCLUDED.payload, fetched_at = now()`,
+		snapshotID, slug, payload)
+	return err
+}
+
+func (s *Store) FinishSnapshot(ctx context.Context, snapshotID int64, categories int) error {
+	_, err := s.pool.Exec(ctx, `
+		UPDATE snapshot SET status = 'done', categories = $2, finished_at = now() WHERE id = $1`,
+		snapshotID, categories)
+	return err
+}
+
+// LatestDone returns the newest finished snapshot, or false if none exists.
+func (s *Store) LatestDone(ctx context.Context) (snapshot.Info, bool, error) {
+	var info snapshot.Info
+	err := s.pool.QueryRow(ctx,
+		`SELECT id, week FROM snapshot WHERE status = 'done' ORDER BY finished_at DESC, id DESC LIMIT 1`).
+		Scan(&info.ID, &info.Week)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return snapshot.Info{}, false, nil
+	}
+	return info, err == nil, err
+}
+
+// Payloads returns every raw response of a snapshot.
+func (s *Store) Payloads(ctx context.Context, snapshotID int64) (map[string][]byte, error) {
+	rows, err := s.pool.Query(ctx,
+		`SELECT slug, payload FROM ranking_raw WHERE snapshot_id = $1`, snapshotID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]byte{}
+	for rows.Next() {
+		var slug string
+		var payload []byte
+		if err := rows.Scan(&slug, &payload); err != nil {
+			return nil, err
+		}
+		out[slug] = payload
+	}
+	return out, rows.Err()
+}
