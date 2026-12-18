@@ -1,0 +1,4 @@
+# 수집할 카테고리 slug, 한 줄에 하나. API 문서에서 목록 엔드포인트를 확인하면 대체한다.
+# 예시 응답에서 확인된 slug:
+services-restaurant-brands
+software-entertainment-videostreaming

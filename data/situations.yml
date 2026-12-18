@@ -1,0 +1,10 @@
+# 상황별 준비물. category 는 GenRank 카테고리 slug 다.
+# 12/21 에 API 로 목록을 받은 뒤 실제 slug 로 교체하고, 없는 항목은 뺀다.
+# service: true 는 쇼핑몰에서 사지 않는 항목(구독, 앱)이라 구매 링크를 달지 않는다.
+- id: living-alone
+  name: 자취 시작
+  desc: 처음 혼자 살 때 챙길 것
+  items:
+    - label: 영상 스트리밍
+      category: software-entertainment-videostreaming
+      service: true
