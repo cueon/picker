@@ -174,3 +174,34 @@ func TestSituationResult(t *testing.T) {
 		t.Fatalf("unknown situation status = %d, want 404", rec.Code)
 	}
 }
+
+func TestAnswersCarryRankChangesWhenThereIsAPreviousWeek(t *testing.T) {
+	last := map[string][]byte{
+		"ott": []byte(`{"category":"영상 스트리밍 앱","rankings":[{"rank":1,"name":"TVING"},{"rank":2,"name":"넷플릭스"}]}`),
+	}
+	prev, _ := snapshot.NewState("2026-W50", last, nil)
+	cur := testState()
+	cur.CompareTo(prev)
+	h := newServer(cur)
+
+	_, out := do(t, h, "GET", "/api/situations/move", "")
+	if out["prevWeek"] != "2026-W50" {
+		t.Fatalf("prevWeek = %v", out["prevWeek"])
+	}
+	first := out["items"].([]any)[0].(map[string]any)["picks"].([]any)[0].(map[string]any)
+	if first["name"] != "넷플릭스" || first["trend"] != "up" || first["prevRank"].(float64) != 2 {
+		t.Fatalf("first pick = %v", first)
+	}
+
+	_, brand := do(t, h, "GET", "/api/brands/"+match.Key("넷플릭스"), "")
+	app := brand["card"].(map[string]any)["appearances"].([]any)
+	var found bool
+	for _, a := range app {
+		if m := a.(map[string]any); m["category"] == "ott" {
+			found = m["trend"] == "up"
+		}
+	}
+	if brand["prevWeek"] != "2026-W50" || !found {
+		t.Fatalf("brand = %v", brand)
+	}
+}

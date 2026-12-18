@@ -21,6 +21,33 @@ type Appearance struct {
 	Category     string `json:"category"`
 	CategoryName string `json:"categoryName"`
 	Rank         int    `json:"rank"`
+	Trend        Trend  `json:"trend,omitempty"`
+	PrevRank     int    `json:"prevRank,omitempty"`
+}
+
+// Trend is how a rank moved since the previous snapshot. It is empty when
+// there is nothing to compare with, for example in the very first week.
+type Trend string
+
+const (
+	TrendUp   Trend = "up"
+	TrendDown Trend = "down"
+	TrendSame Trend = "same"
+	TrendNew  Trend = "new" // not in this category's ranking last time
+)
+
+// trendOf compares ranks; a prev of 0 means the brand was not ranked before.
+func trendOf(prev, cur int) Trend {
+	switch {
+	case prev == 0:
+		return TrendNew
+	case cur < prev:
+		return TrendUp
+	case cur > prev:
+		return TrendDown
+	default:
+		return TrendSame
+	}
 }
 
 type Brand struct {
@@ -118,9 +145,11 @@ func (i *Index) Brand(id string) (*Brand, bool) {
 
 // Pick is one brand in a category ranking.
 type Pick struct {
-	Rank    int    `json:"rank"`
-	BrandID string `json:"brandId"`
-	Name    string `json:"name"`
+	Rank     int    `json:"rank"`
+	BrandID  string `json:"brandId"`
+	Name     string `json:"name"`
+	Trend    Trend  `json:"trend,omitempty"`
+	PrevRank int    `json:"prevRank,omitempty"`
 }
 
 // CategoryTop is the best-ranked brands of one category.
@@ -208,4 +237,41 @@ func (i *Index) Card(id string) (Card, bool) {
 		card.CoBrands = card.CoBrands[:maxCoBrands]
 	}
 	return card, true
+}
+
+// ApplyPrevious marks every rank with how it moved since prev, an index built
+// from the previous snapshot. A category that prev does not contain is left
+// unmarked, because "new" would only mean the category was not collected then.
+// It changes the index, so call it before the index is shared.
+func (i *Index) ApplyPrevious(prev *Index) {
+	last := map[string]map[string]int{} // category -> brand ID -> previous rank
+	for slug, picks := range prev.ranked {
+		ranks := make(map[string]int, len(picks))
+		for _, p := range picks {
+			ranks[p.BrandID] = p.Rank
+		}
+		last[slug] = ranks
+	}
+
+	for slug, picks := range i.ranked {
+		ranks, known := last[slug]
+		if !known {
+			continue
+		}
+		for k := range picks {
+			picks[k].PrevRank = ranks[picks[k].BrandID]
+			picks[k].Trend = trendOf(picks[k].PrevRank, picks[k].Rank)
+		}
+	}
+	for _, b := range i.brands {
+		for k := range b.Appearances {
+			a := &b.Appearances[k]
+			ranks, known := last[a.Category]
+			if !known {
+				continue
+			}
+			a.PrevRank = ranks[b.ID]
+			a.Trend = trendOf(a.PrevRank, a.Rank)
+		}
+	}
 }

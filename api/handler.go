@@ -49,15 +49,27 @@ func (h *Handler) ready(w http.ResponseWriter) *snapshot.State {
 	return s
 }
 
+// weeks says which snapshot an answer comes from and which earlier one its
+// rank changes are measured against (omitted when there is none).
+type weeks struct {
+	Week     string `json:"week"`
+	PrevWeek string `json:"prevWeek,omitempty"`
+}
+
+func weeksOf(s *snapshot.State) weeks { return weeks{s.Week, s.PrevWeek} }
+
 func (h *Handler) status(w http.ResponseWriter, _ *http.Request) {
 	s := h.State.Current()
 	if s == nil {
 		writeJSON(w, http.StatusOK, map[string]any{"ready": false})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"ready": true, "week": s.Week, "brands": s.Index.Len(), "categories": s.Index.Categories(),
-	})
+	writeJSON(w, http.StatusOK, struct {
+		Ready bool `json:"ready"`
+		weeks
+		Brands     int `json:"brands"`
+		Categories int `json:"categories"`
+	}{true, weeksOf(s), s.Index.Len(), s.Index.Categories()})
 }
 
 func (h *Handler) situations(w http.ResponseWriter, _ *http.Request) {
@@ -81,9 +93,9 @@ func (h *Handler) situation(w http.ResponseWriter, r *http.Request) {
 	for _, sit := range h.Situations {
 		if sit.ID == id {
 			writeJSON(w, http.StatusOK, struct {
-				Week string `json:"week"`
+				weeks
 				situation.Result
-			}{s.Week, situation.Build(sit, s.Index)})
+			}{weeksOf(s), situation.Build(sit, s.Index)})
 			return
 		}
 	}
@@ -112,7 +124,10 @@ func (h *Handler) brand(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "이 브랜드는 AI 순위에서 찾지 못했어요.")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"week": s.Week, "card": card})
+	writeJSON(w, http.StatusOK, struct {
+		weeks
+		Card any `json:"card"`
+	}{weeksOf(s), card})
 }
 
 type receiptRequest struct {
@@ -135,9 +150,9 @@ func (h *Handler) receipt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, struct {
-		Week string `json:"week"`
+		weeks
 		receipt.Receipt
-	}{s.Week, receipt.Build(items, s.Matcher, s.Index)})
+	}{weeksOf(s), receipt.Build(items, s.Matcher, s.Index)})
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

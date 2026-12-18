@@ -110,6 +110,21 @@ func (s *Store) LatestDone(ctx context.Context) (snapshot.Info, bool, error) {
 	return info, err == nil, err
 }
 
+// PreviousDone returns the finished snapshot right before the given one, or
+// false if the given one is the first.
+func (s *Store) PreviousDone(ctx context.Context, snapshotID int64) (snapshot.Info, bool, error) {
+	var info snapshot.Info
+	err := s.pool.QueryRow(ctx, `
+		SELECT id, week FROM snapshot
+		WHERE status = 'done'
+		  AND (finished_at, id) < (SELECT finished_at, id FROM snapshot WHERE id = $1)
+		ORDER BY finished_at DESC, id DESC LIMIT 1`, snapshotID).Scan(&info.ID, &info.Week)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return snapshot.Info{}, false, nil
+	}
+	return info, err == nil, err
+}
+
 // Payloads returns every raw response of a snapshot.
 func (s *Store) Payloads(ctx context.Context, snapshotID int64) (map[string][]byte, error) {
 	rows, err := s.pool.Query(ctx,

@@ -206,6 +206,16 @@ func TestNextWeekFailureKeepsServingLastWeek(t *testing.T) {
 	if s := e.holder.Current(); s == nil || s.Week != "2026-W52" {
 		t.Fatalf("after recovery the new week must be served, got %+v", s)
 	}
+
+	// Two finished weeks are stored, so the answers now carry the comparison.
+	if _, st := e.get(t, "/api/status"); st["prevWeek"] != "2026-W51" {
+		t.Fatalf("status = %v, want prevWeek 2026-W51", st)
+	}
+	_, sit := e.get(t, "/api/situations/s")
+	pick := sit["items"].([]any)[0].(map[string]any)["picks"].([]any)[0].(map[string]any)
+	if sit["prevWeek"] != "2026-W51" || pick["trend"] != "same" {
+		t.Fatalf("situation = %v, want prevWeek and a same trend", sit)
+	}
 }
 
 func TestWrongAPIKeyServesNothing(t *testing.T) {

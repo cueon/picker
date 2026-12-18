@@ -97,3 +97,50 @@ func TestTopReturnsBestRankedFirstAndHonoursLimit(t *testing.T) {
 		t.Fatal("unknown category must report ok=false")
 	}
 }
+
+func TestApplyPreviousMarksMoves(t *testing.T) {
+	prev := Build([]Entry{
+		{"ott", "영상 스트리밍 앱", 1, "TVING"},
+		{"ott", "영상 스트리밍 앱", 2, "넷플릭스"},
+		{"ott", "영상 스트리밍 앱", 3, "왓챠"},
+		{"movie", "영화 앱", 1, "넷플릭스"},
+	}, nil)
+	cur := Build(sample(), nil) // ott: 넷플릭스 1, TVING 2, 쿠팡플레이 3; movie: 넷플릭스 1, TVING 2
+	cur.ApplyPrevious(prev)
+
+	top, _ := cur.Top("ott", 3)
+	want := map[string]struct {
+		trend Trend
+		prev  int
+	}{
+		"넷플릭스":  {TrendUp, 2},
+		"TVING": {TrendDown, 1},
+		"쿠팡플레이": {TrendNew, 0},
+	}
+	for _, p := range top.Picks {
+		w := want[p.Name]
+		if p.Trend != w.trend || p.PrevRank != w.prev {
+			t.Errorf("%s: trend=%q prev=%d, want %q %d", p.Name, p.Trend, p.PrevRank, w.trend, w.prev)
+		}
+	}
+
+	card, _ := cur.Card(match.Key("넷플릭스"))
+	for _, a := range card.Appearances {
+		if a.Category == "movie" && a.Trend != TrendSame {
+			t.Errorf("movie trend = %q, want same", a.Trend)
+		}
+	}
+}
+
+func TestApplyPreviousIgnoresCategoriesMissingLastTime(t *testing.T) {
+	prev := Build([]Entry{{"ott", "영상 스트리밍 앱", 1, "넷플릭스"}}, nil)
+	cur := Build(sample(), nil)
+	cur.ApplyPrevious(prev)
+
+	top, _ := cur.Top("sports", 3) // not collected last time
+	for _, p := range top.Picks {
+		if p.Trend != "" {
+			t.Fatalf("%s must stay unmarked, got %q", p.Name, p.Trend)
+		}
+	}
+}

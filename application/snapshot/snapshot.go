@@ -19,9 +19,10 @@ import (
 
 // State is one snapshot, already indexed. It is never modified after creation.
 type State struct {
-	Week    string
-	Index   *index.Index
-	Matcher *match.Matcher
+	Week     string
+	PrevWeek string // week the rank changes are measured against; empty if none
+	Index    *index.Index
+	Matcher  *match.Matcher
 }
 
 // NewState parses the raw responses of one snapshot and builds the index. A
@@ -42,6 +43,13 @@ func NewState(week string, payloads map[string][]byte, aliases match.Aliases) (s
 	return &State{Week: week, Index: idx, Matcher: match.New(idx.Brands(), aliases)}, skipped
 }
 
+// CompareTo marks the ranks of s with how they moved since prev. Call it
+// before the State is published.
+func (s *State) CompareTo(prev *State) {
+	s.PrevWeek = prev.Week
+	s.Index.ApplyPrevious(prev.Index)
+}
+
 // Holder keeps the State being served and replaces it as a whole.
 type Holder struct{ p atomic.Pointer[State] }
 
@@ -58,6 +66,8 @@ type Info struct {
 // Source is the storage the loader and refresher read from.
 type Source interface {
 	LatestDone(ctx context.Context) (Info, bool, error)
+	// PreviousDone is the finished snapshot right before the given one.
+	PreviousDone(ctx context.Context, snapshotID int64) (Info, bool, error)
 	Payloads(ctx context.Context, snapshotID int64) (map[string][]byte, error)
 }
 
@@ -93,9 +103,30 @@ func (r *Refresher) Reload(ctx context.Context) error {
 	for _, msg := range skipped {
 		r.Log.Warn("payload skipped", "detail", msg)
 	}
+	r.comparePrevious(ctx, info, state)
 	r.Holder.Set(state)
 	r.Log.Info("snapshot loaded", "week", info.Week, "brands", state.Index.Len(), "categories", state.Index.Categories())
 	return nil
+}
+
+// comparePrevious adds the rank changes since the previous snapshot. Missing
+// or unreadable history only means no changes are shown; it never blocks serving.
+func (r *Refresher) comparePrevious(ctx context.Context, current Info, state *State) {
+	prevInfo, ok, err := r.Source.PreviousDone(ctx, current.ID)
+	if err != nil {
+		r.Log.Warn("previous snapshot lookup failed", "err", err)
+		return
+	}
+	if !ok {
+		return
+	}
+	payloads, err := r.Source.Payloads(ctx, prevInfo.ID)
+	if err != nil {
+		r.Log.Warn("previous snapshot unreadable", "week", prevInfo.Week, "err", err)
+		return
+	}
+	prev, _ := NewState(prevInfo.Week, payloads, r.Aliases)
+	state.CompareTo(prev)
 }
 
 // Check collects a new snapshot when the newest finished one is from an
