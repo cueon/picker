@@ -1,4 +1,6 @@
 # Local PostgreSQL only. Run the server with `go run ./cmd/server`.
+# 프로젝트 이름을 고정해서 폴더 이름에 따라 네트워크와 볼륨 이름이 달라지지 않게 한다.
+name: picker
 services:
   db:
     image: postgres:18
