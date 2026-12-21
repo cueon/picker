@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useRef } from "react";
+import { Suspense, useRef, useState } from "react";
 import { Footer } from "@/components/Footer";
 import { ErrorBox, Loading } from "@/components/StateViews";
 import { AgreementBadge } from "@/components/AgreementBadge";
+import { ConsensusCard } from "@/components/ConsensusCard";
 import { RankNo } from "@/components/RankNo";
 import { TrendMark } from "@/components/TrendMark";
 import { getSituation } from "@/lib/api";
@@ -13,15 +14,39 @@ import { highlightText } from "@/lib/agreement";
 import { favoriteText } from "@/lib/favorite";
 import { shopHref } from "@/lib/shop";
 import { useLoad } from "@/lib/useLoad";
+import { hasConsensus, shareText } from "@/lib/consensus";
 import { saveReceiptImage } from "@/lib/saveImage";
+import { shareElementImage } from "@/lib/share";
 
 function SituationView() {
   const id = useSearchParams().get("id") ?? "";
   const paper = useRef<HTMLDivElement>(null);
   const { data, error, retryable, retry } = useLoad(() => getSituation(id), id);
 
+  const card = useRef<HTMLDivElement>(null);
+  const [note, setNote] = useState("");
+  const [sharing, setSharing] = useState(false);
+
   async function save() {
     if (paper.current) await saveReceiptImage(paper.current, `picklist-${id}.png`);
+  }
+
+  async function share() {
+    if (!card.current || !data) return;
+    setSharing(true);
+    setNote("");
+    try {
+      const result = await shareElementImage(card.current, `picklist-${id}-consensus.png`, {
+        title: `${data.name} 준비물, AI 합의 영수증`,
+        text: shareText(data.name, data),
+        url: window.location.href,
+      });
+      if (result === "downloaded") setNote("이미지를 저장했어요. 올릴 곳에 붙여 주세요.");
+    } catch (e) {
+      setNote(e instanceof Error ? e.message : "공유하지 못했어요. 다시 시도해 주세요.");
+    } finally {
+      setSharing(false);
+    }
   }
 
   if (!id) return <ErrorBox message="상황을 찾지 못했어요." />;
@@ -116,13 +141,34 @@ function SituationView() {
       </div>
 
       <div className="actions">
-        <button className="btn" onClick={save}>
-          이미지로 저장
+        {hasConsensus(data) && (
+          <button className="btn" onClick={share} disabled={sharing}>
+            {sharing ? "만드는 중" : "AI 합의 영수증 공유"}
+          </button>
+        )}
+        <button className={hasConsensus(data) ? "btn ghost" : "btn"} onClick={save}>
+          전체 목록 저장
         </button>
         <Link className="btn ghost" href="/">
           다른 상황 보기
         </Link>
       </div>
+      {note && (
+        <p className="hint" role="status">
+          {note}
+        </p>
+      )}
+      {hasConsensus(data) && (
+        <ConsensusCard
+          cardRef={card}
+          name={data.name}
+          week={data.week}
+          host={window.location.host}
+          ais={data.ais ?? []}
+          unanimous={data.unanimous}
+          split={data.split}
+        />
+      )}
       {!data.agreementReady && (
         <p className="hint" role="status">
           AI별 추천 정보를 모으는 중이에요. 잠시 뒤에 새로고침하면 만장일치와 의견이 갈리는 브랜드가 나와요.
