@@ -22,6 +22,9 @@ type Situation struct {
 	// Topic marks a checklist made on the spot from a searched word, not one we
 	// wrote ahead of time.
 	Topic bool `json:"-"`
+	// Basis says how a topic was found: BasisQuestions when the questions GenRank
+	// asked about each category pointed at it.
+	Basis string `json:"-"`
 }
 
 // SituationItem is one thing to buy, backed by one GenRank category.
@@ -65,6 +68,7 @@ type Result struct {
 	Desc      string     `json:"desc"`
 	Items     []Item     `json:"items"`
 	Topic     bool       `json:"topic,omitempty"` // made on the spot from a searched word
+	Basis     string     `json:"basis,omitempty"` // for a topic: how it was found (BasisQuestions)
 	Found     int        `json:"found"`           // items that have a ranking this week
 	Favorites []Favorite `json:"favorites"`
 
@@ -106,7 +110,7 @@ const (
 // the snapshot stays in the list with Found=false rather than disappearing, so
 // the screen never silently shows a shorter checklist than the one defined.
 func Build(s Situation, r Ranker) Result {
-	res := Result{ID: s.ID, Name: s.Name, Desc: s.Desc, Topic: s.Topic, Items: []Item{}, Favorites: []Favorite{}, Unanimous: []Highlight{}, Split: []Highlight{}}
+	res := Result{ID: s.ID, Name: s.Name, Desc: s.Desc, Topic: s.Topic, Basis: s.Basis, Items: []Item{}, Favorites: []Favorite{}, Unanimous: []Highlight{}, Split: []Highlight{}}
 	for _, it := range s.Items {
 		item := Item{Label: it.Label, Service: it.Service, Picks: []index.Pick{}}
 		if top, ok := r.Top(it.Category, PicksPerItem); ok && len(top.Picks) > 0 {

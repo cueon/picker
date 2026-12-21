@@ -82,13 +82,13 @@ func TestTopicItemsCapsTheList(t *testing.T) {
 }
 
 func TestNewTopicIsMarkedAsMadeOnTheSpot(t *testing.T) {
-	s := NewTopic("고양이", []SituationItem{{Label: "사료", Category: "products-x"}})
+	s := NewTopic("고양이", BasisQuestions, []SituationItem{{Label: "사료", Category: "products-x"}})
 	if !s.Topic || s.ID != TopicID || s.Name != "고양이" || len(s.Items) != 1 {
 		t.Fatalf("topic = %+v", s)
 	}
 	res := Build(s, fakeRanker{})
-	if !res.Topic {
-		t.Fatal("the result must say it is a topic")
+	if !res.Topic || res.Basis != BasisQuestions {
+		t.Fatalf("the result must say it is a topic and how it was found: %+v", res)
 	}
 	// The screen reads their length, so they must be empty lists in the JSON, never null.
 	if res.Unanimous == nil || res.Split == nil {

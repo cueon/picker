@@ -13,6 +13,7 @@ import (
 
 	"picker/application/snapshot"
 	"picker/domain/directory"
+	"picker/domain/questions"
 	"picker/domain/ranking"
 	"picker/domain/situation"
 )
@@ -598,5 +599,75 @@ func TestTopicStopsFetchingWhenTheBudgetIsGone(t *testing.T) {
 	_, res, err := svc.Topic(context.Background(), "반려동물")
 	if err != nil || res.Found != 1 || int(src.rankings.Load()) != 1 {
 		t.Fatalf("res.Found=%d fetches=%d err=%v; the list must still show, with what could be fetched", res.Found, src.rankings.Load(), err)
+	}
+}
+
+// questions ------------------------------------------------------------
+
+type fixedIndex struct{ ix *questions.Index }
+
+func (f fixedIndex) Index() *questions.Index { return f.ix }
+
+// petQuestions is a small index where the word 입양 was asked about in four categories.
+func petQuestions() *questions.Index {
+	cats := []questions.Category{
+		{Key: "products-pets-food", Name: "고양이 사료 및 간식", Questions: []string{"고양이 입양 첫 사료 추천", "새끼 사료"}},
+		{Key: "products-pets-toys", Name: "반려동물 장난감", Questions: []string{"입양 선물 장난감"}},
+		{Key: "products-pets-tech", Name: "반려동물 기기", Questions: []string{"입양 전에 사 둘 급식기"}},
+		{Key: "products-pets-grooming", Name: "반려동물 미용용품", Questions: []string{"입양하고 처음 쓰는 빗"}},
+		{Key: "dyson-only", Name: "청소기", Questions: []string{"Dyson 추천"}},
+	}
+	for i := 0; i < 40; i++ {
+		cats = append(cats, questions.Category{Key: "filler", Name: "기타", Questions: []string{"기타 제품 " + string(rune('가'+i)) + " 추천해 줘", "가성비 좋은 제품은"}})
+	}
+	return questions.New(cats)
+}
+
+func TestSearchFindsATopicThroughTheQuestionsWithoutASourceCall(t *testing.T) {
+	src := &fakeSource{}
+	svc, _ := newTopicService(t, src)
+	svc.Questions = fixedIndex{petQuestions()}
+
+	res, _ := svc.Search(context.Background(), "입양 준비")
+	if res.Topic == nil || res.Topic.Basis != situation.BasisQuestions || res.Topic.Items < situation.MinTopicItems {
+		t.Fatalf("topic = %+v; want a topic found through the questions", res.Topic)
+	}
+	for _, n := range res.Topic.Names {
+		if n == "청소기" {
+			t.Fatalf("a category that was never asked about the word is not in it: %v", res.Topic.Names)
+		}
+	}
+	// The sentence found nothing by name, so the source is asked about the whole sentence once (as before),
+	// but the questions need no call of their own.
+	if n := src.questions.Load(); n > 1 {
+		t.Fatalf("the source was asked %d times", n)
+	}
+}
+
+func TestTopicEndpointUsesTheSameQuestionsAndSaysHowItWasFound(t *testing.T) {
+	svc, _ := newTopicService(t, &fakeSource{})
+	svc.Questions = fixedIndex{petQuestions()}
+	sit, res, err := svc.Topic(context.Background(), "입양 준비")
+	if err != nil || sit.Basis != situation.BasisQuestions || res.Basis != situation.BasisQuestions || !res.Topic {
+		t.Fatalf("sit=%+v res=%+v err=%v", sit, res, err)
+	}
+}
+
+func TestAQuestionsTopicIsNotMadeForABrandName(t *testing.T) {
+	svc, _ := newTopicService(t, &fakeSource{})
+	svc.Questions = fixedIndex{petQuestions()}
+	// "Dyson" is a brand of the snapshot; it matches questions only because brands are named in them.
+	if res, _ := svc.Search(context.Background(), "Dyson"); res.Topic != nil {
+		t.Fatalf("a brand is not a topic: %+v", res.Topic)
+	}
+}
+
+func TestSearchWorksWithoutAnyQuestionsDownloaded(t *testing.T) {
+	svc, _ := newTopicService(t, &fakeSource{})
+	for name, q := range map[string]QuestionIndex{"none": nil, "empty": fixedIndex{nil}, "tiny": fixedIndex{questions.New(nil)}} {
+		svc.Questions = q
+		if res, err := svc.Search(context.Background(), "입양 준비"); err != nil || res.Topic != nil {
+			t.Errorf("%s: topic=%+v err=%v; with no questions the search falls back as before", name, res.Topic, err)
+		}
 	}
 }

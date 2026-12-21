@@ -15,6 +15,8 @@ const (
 	MinTopicItems = 3
 	MaxTopicItems = 5
 	TopicID       = "topic"
+	// BasisQuestions marks a topic found through the questions GenRank asked the AI services.
+	BasisQuestions = "questions"
 )
 
 // stopWords are the words of a question that say nothing about the topic.
@@ -100,13 +102,14 @@ func TopicItems(cats []ranking.CategoryRef) []SituationItem {
 	return items
 }
 
-// NewTopic is the checklist for a topic word.
-func NewTopic(word string, items []SituationItem) Situation {
+// NewTopic is the checklist for a topic word; basis says how it was found, or is empty.
+func NewTopic(word, basis string, items []SituationItem) Situation {
 	return Situation{
 		ID:    TopicID,
 		Name:  word,
 		Desc:  word + "에 관련된 물건",
 		Items: items,
 		Topic: true,
+		Basis: basis,
 	}
 }

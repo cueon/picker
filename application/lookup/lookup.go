@@ -21,6 +21,7 @@ import (
 	"picker/application/snapshot"
 	"picker/domain/index"
 	"picker/domain/match"
+	"picker/domain/questions"
 	"picker/domain/ranking"
 	"picker/domain/situation"
 )
@@ -63,6 +64,10 @@ const (
 	maxCachedQueries = 500
 )
 
+// QuestionIndex gives the index of the questions GenRank asked about each
+// category; *questionsync.Syncer implements it. Index may return nil.
+type QuestionIndex interface{ Index() *questions.Index }
+
 type Service struct {
 	Source   Source
 	Store    Store
@@ -72,6 +77,9 @@ type Service struct {
 	Log      *slog.Logger
 	// Situations are the checklists a search can also lead to ("자취 시작").
 	Situations []situation.Situation
+	// Questions is the index of the questions asked about each category; nil
+	// until anything is downloaded, and then the search simply does without it.
+	Questions QuestionIndex
 
 	// WarmGap is the pause between two calls of a background warm, and
 	// WarmRetry the wait before trying again what the source refused.
@@ -118,7 +126,8 @@ type SearchResult struct {
 type TopicHit struct {
 	Word  string   `json:"word"`
 	Items int      `json:"items"`
-	Names []string `json:"names"` // the categories it is made of
+	Names []string `json:"names"`           // the categories it is made of
+	Basis string   `json:"basis,omitempty"` // "questions" when the questions asked about each category pointed at it
 }
 
 // SituationHit is a checklist a search leads to.
@@ -204,28 +213,31 @@ func (s *Service) Search(ctx context.Context, query string) (SearchResult, error
 		// nothing at all, and no brand: a word that already fits local categories
 		// needs no question (a known word costs no call), and a brand is not a topic.
 		askSource := !res.Limited && len(res.Brands) == 0 && len(res.Categories) == 0
-		if word, items := s.topicFor(ctx, st, query, found, askSource); items != nil {
+		if word, basis, items := s.topicFor(ctx, st, query, found, askSource, len(res.Brands) == 0); items != nil {
 			names := make([]string, 0, len(items))
 			for _, it := range items {
 				names = append(names, it.Label)
 			}
-			res.Topic = &TopicHit{Word: word, Items: len(items), Names: names}
+			res.Topic = &TopicHit{Word: word, Items: len(items), Names: names, Basis: basis}
 		}
 	}
 	return res, nil
 }
 
-// topicFor finds the topic word of a query and the things to buy for it. It
-// looks first at the categories the search already found, then at the local
-// names for each word of the query, and only then (when askSource) asks the
-// source about the first word, which the weekly cache keeps for the week.
-func (s *Service) topicFor(ctx context.Context, st *snapshot.State, query string, found []ranking.CategoryRef, askSource bool) (string, []situation.SituationItem) {
+// topicFor finds the topic word of a query, the things to buy for it, and how
+// they were found. It tries, cheapest first: the categories the search already
+// found; the local names for each word of the query; the questions GenRank asked
+// about each category (free, and it understands "원룸" or "신생아"; not for a brand
+// name, which only matches because brands are named in the questions); and only
+// then (when askSource) the source, about the first word, which the weekly cache
+// keeps for the week.
+func (s *Service) topicFor(ctx context.Context, st *snapshot.State, query string, found []ranking.CategoryRef, askSource, askQuestions bool) (string, string, []situation.SituationItem) {
 	words := situation.TopicWords(query)
 	if len(words) == 0 {
-		return "", nil
+		return "", "", nil
 	}
 	if items := situation.TopicItems(found); items != nil {
-		return words[0], items
+		return words[0], "", items
 	}
 	for _, w := range words {
 		var cats []ranking.CategoryRef
@@ -233,7 +245,18 @@ func (s *Service) topicFor(ctx context.Context, st *snapshot.State, query string
 			cats = append(cats, h.Category)
 		}
 		if items := situation.TopicItems(cats); items != nil {
-			return w, items
+			return w, "", items
+		}
+	}
+	if askQuestions && s.Questions != nil {
+		var cats []ranking.CategoryRef
+		for _, h := range s.Questions.Index().Search(query, topicLookups) {
+			if known, ok := st.Directory.Get(h.Key); ok {
+				cats = append(cats, known)
+			}
+		}
+		if items := situation.TopicItems(cats); items != nil {
+			return words[0], situation.BasisQuestions, items
 		}
 	}
 	// Short words ("이사") are too loose to be worth a call.
@@ -246,10 +269,10 @@ func (s *Service) topicFor(ctx context.Context, st *snapshot.State, query string
 			}
 		}
 		if items := situation.TopicItems(cats); items != nil {
-			return words[0], items
+			return words[0], "", items
 		}
 	}
-	return "", nil
+	return "", "", nil
 }
 
 // Topic makes the checklist for a searched word on the spot. Each category's
@@ -263,7 +286,7 @@ func (s *Service) Topic(ctx context.Context, query string) (situation.Situation,
 	if st == nil {
 		return situation.Situation{}, situation.Result{}, ErrNotReady
 	}
-	word, items := s.topicFor(ctx, st, query, nil, true)
+	word, basis, items := s.topicFor(ctx, st, query, nil, true, true)
 	if items == nil {
 		return situation.Situation{}, situation.Result{}, ErrNotFound
 	}
@@ -274,7 +297,7 @@ func (s *Service) Topic(ctx context.Context, query string) (situation.Situation,
 			}
 		}
 	}
-	sit := situation.NewTopic(word, items)
+	sit := situation.NewTopic(word, basis, items)
 	return sit, situation.Build(sit, st.Index), nil
 }
 

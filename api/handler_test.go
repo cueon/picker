@@ -243,7 +243,7 @@ func (f *fakeLookup) Topic(_ context.Context, q string) (situation.Situation, si
 	if f.err != nil {
 		return situation.Situation{}, situation.Result{}, f.err
 	}
-	sit := situation.NewTopic(q, []situation.SituationItem{{Label: "사료", Category: "products-pets-food"}})
+	sit := situation.NewTopic(q, "", []situation.SituationItem{{Label: "사료", Category: "products-pets-food"}})
 	picks := []index.Pick{{BrandID: "royal", Name: "로얄캐닌", Rank: 1}}
 	return sit, situation.Result{ID: "topic", Name: q, Topic: true, Items: []situation.Item{{Label: "사료", Found: true, Picks: picks}}, Found: 1}, nil
 }
