@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
+	"picker/application/questionsync"
 	"picker/application/snapshot"
 )
 
@@ -139,12 +140,6 @@ func (s *Store) Matrix(ctx context.Context, snapshotID int64, slug string) ([]by
 	return payload, err == nil, err
 }
 
-// StoredQuestions is what is kept for one category.
-type StoredQuestions struct {
-	Questions []string
-	FetchedAt time.Time
-}
-
 // SaveQuestions keeps the questions of a category, replacing an older copy.
 func (s *Store) SaveQuestions(ctx context.Context, category string, questions []string) error {
 	payload, err := json.Marshal(questions)
@@ -159,13 +154,13 @@ func (s *Store) SaveQuestions(ctx context.Context, category string, questions []
 }
 
 // AllQuestions returns the questions of every category that has some stored.
-func (s *Store) AllQuestions(ctx context.Context) (map[string]StoredQuestions, error) {
+func (s *Store) AllQuestions(ctx context.Context) (map[string]questionsync.Stored, error) {
 	rows, err := s.pool.Query(ctx, `SELECT category, questions, fetched_at FROM category_questions`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := map[string]StoredQuestions{}
+	out := map[string]questionsync.Stored{}
 	for rows.Next() {
 		var category string
 		var payload []byte
@@ -177,7 +172,7 @@ func (s *Store) AllQuestions(ctx context.Context) (map[string]StoredQuestions, e
 		if err := json.Unmarshal(payload, &qs); err != nil {
 			return nil, fmt.Errorf("store: questions of %s: %w", category, err)
 		}
-		out[category] = StoredQuestions{Questions: qs, FetchedAt: at}
+		out[category] = questionsync.Stored{Questions: qs, FetchedAt: at}
 	}
 	return out, rows.Err()
 }
