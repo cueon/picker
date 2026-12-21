@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useRef } from "react";
 import { Footer } from "@/components/Footer";
 import { ErrorBox, Loading } from "@/components/StateViews";
+import { RankNo } from "@/components/RankNo";
 import { TrendMark } from "@/components/TrendMark";
 import { getSituation } from "@/lib/api";
 import { favoriteText } from "@/lib/favorite";
@@ -43,7 +44,7 @@ function SituationView() {
 
         {data.favorites.length > 0 && (
           <div className="favorite">
-            <div className="favorite-label">이 상황에서 AI가 가장 자주 꼽은 브랜드</div>
+            <div className="favorite-label">이 상황에서 AI가 가장 자주 추천한 브랜드</div>
             <div className="favorite-main">{favoriteText(data.favorites[0], data.found)}</div>
             {data.favorites.length > 1 && (
               <div className="favorite-rest">
@@ -61,7 +62,7 @@ function SituationView() {
               item.picks.map((p) => (
                 <div className="row pick" key={p.brandId}>
                   <span>
-                    {p.rank}위{" "}
+                    <RankNo rank={p.rank} />
                     <Link href={`/brand/?id=${encodeURIComponent(p.brandId)}`}>{p.name}</Link>{" "}
                     <TrendMark trend={p.trend} rank={p.rank} prevRank={p.prevRank} />
                   </span>

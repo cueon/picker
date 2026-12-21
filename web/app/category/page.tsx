@@ -6,8 +6,9 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useRef } from "react";
 import { Footer } from "@/components/Footer";
 import { ErrorBox, Loading } from "@/components/StateViews";
+import { RankNo } from "@/components/RankNo";
 import { TrendMark } from "@/components/TrendMark";
-import { getCategory } from "@/lib/api";
+import { forgetCategory, getCategory } from "@/lib/api";
 import { isShoppable } from "@/lib/query";
 import { shopHref } from "@/lib/shop";
 import { useLoad } from "@/lib/useLoad";
@@ -40,14 +41,15 @@ function CategoryView() {
     <>
       <div className="paper" ref={paper}>
         <h2>{data.name}</h2>
-        <div className="sub">AI가 많이 꼽은 순서, 기준 {data.week}</div>
+        <div className="sub">AI가 많이 추천한 순서, 기준 {data.week}</div>
         <hr className="rule" />
 
         {data.complete ? (
           data.picks.map((p) => (
             <div className="row pick" key={p.brandId}>
               <span>
-                {p.rank}위 <Link href={`/brand/?id=${encodeURIComponent(p.brandId)}`}>{p.name}</Link>{" "}
+                <RankNo rank={p.rank} />
+                <Link href={`/brand/?id=${encodeURIComponent(p.brandId)}`}>{p.name}</Link>{" "}
                 <TrendMark trend={p.trend} rank={p.rank} prevRank={p.prevRank} />
               </span>
               {shop && (
@@ -62,7 +64,8 @@ function CategoryView() {
             {data.leaders.map((l) => (
               <div className="row" key={l.rank}>
                 <span>
-                  {l.rank}위 {l.name}
+                  <RankNo rank={l.rank} />
+                  {l.name}
                 </span>
               </div>
             ))}
@@ -84,7 +87,13 @@ function CategoryView() {
             이미지로 저장
           </button>
         ) : (
-          <button className="btn" onClick={retry}>
+          <button
+            className="btn"
+            onClick={() => {
+              forgetCategory(key);
+              retry();
+            }}
+          >
             전체 순위 다시 불러오기
           </button>
         )}

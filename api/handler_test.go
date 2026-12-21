@@ -212,9 +212,10 @@ func TestAnswersCarryRankChangesFromTheSourceEvenInTheFirstWeek(t *testing.T) {
 // search and category pages --------------------------------------------
 
 type fakeLookup struct {
-	query string
-	key   string
-	err   error
+	query      string
+	key        string
+	err        error
+	incomplete bool // the category page has only the top three
 }
 
 func (f *fakeLookup) Search(_ context.Context, q string) (lookup.SearchResult, error) {
@@ -224,7 +225,7 @@ func (f *fakeLookup) Search(_ context.Context, q string) (lookup.SearchResult, e
 
 func (f *fakeLookup) Category(_ context.Context, key string) (lookup.Page, error) {
 	f.key = key
-	return lookup.Page{Week: "2026-12-20", Key: key, Name: "청소기", Complete: true}, f.err
+	return lookup.Page{Week: "2026-12-20", Key: key, Name: "청소기", Complete: !f.incomplete}, f.err
 }
 
 func serverWith(f *fakeLookup, limit *Limiter) http.Handler {
