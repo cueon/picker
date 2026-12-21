@@ -21,7 +21,7 @@ import (
 // State is one snapshot, already indexed. It is never modified after creation.
 type State struct {
 	SnapshotID int64
-	Week       string // the edition, as its Sunday (YYYY-MM-DD)
+	Week       string // the edition the data belongs to: GenRank's Sunday (YYYY-MM-DD), else our label
 	PrevWeek   string // the edition the rank changes compare with; empty if unknown
 	Index      *index.Index
 	Matcher    *match.Matcher
@@ -34,7 +34,7 @@ type State struct {
 // from the first week on.
 func NewState(week string, payloads map[string][]byte, aliases match.Aliases) (state *State, skipped []string) {
 	var entries []index.Entry
-	prevWeek := ""
+	prevWeek, edition := "", ""
 	for slug, raw := range payloads {
 		var cr ranking.Category
 		if err := json.Unmarshal(raw, &cr); err != nil {
@@ -44,6 +44,9 @@ func NewState(week string, payloads map[string][]byte, aliases match.Aliases) (s
 		if prevWeek == "" {
 			prevWeek = cr.PreviousWeek
 		}
+		if edition == "" {
+			edition = cr.WeekStart
+		}
 		for _, r := range cr.Entries {
 			e := index.Entry{Category: slug, CategoryName: cr.Name, Rank: r.Rank, Name: r.Name, Trend: cr.TrendOf(r)}
 			if r.PreviousRank != nil {
@@ -51,6 +54,9 @@ func NewState(week string, payloads map[string][]byte, aliases match.Aliases) (s
 			}
 			entries = append(entries, e)
 		}
+	}
+	if edition != "" {
+		week = edition // what the source calls the week is what the screens show
 	}
 	idx := index.Build(entries, aliases)
 	return &State{Week: week, PrevWeek: prevWeek, Index: idx, Matcher: match.New(idx.Brands(), aliases)}, skipped

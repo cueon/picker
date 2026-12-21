@@ -10,11 +10,13 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
 	"picklist/api"
 	"picklist/application/collector"
+	"picklist/application/lookup"
 	"picklist/application/snapshot"
 	"picklist/infrastructure/catalog"
 	"picklist/infrastructure/genrank"
@@ -30,17 +32,24 @@ type config struct {
 	DataDir       string
 	CallInterval  time.Duration
 	CheckInterval time.Duration
+	// LookupBudget is how many calls per day visitors' searches may spend on
+	// the ranking source; the weekly collection has its own, separate need.
+	LookupBudget int
+	// SearchPerMinute limits each visitor's searches and category pages.
+	SearchPerMinute int
 }
 
 func loadConfig() config {
 	return config{
-		Addr:          ":" + env("PORT", "8080"),
-		DatabaseURL:   os.Getenv("DATABASE_URL"),
-		APIKey:        os.Getenv("GENRANK_API_KEY"),
-		APIBase:       env("GENRANK_BASE_URL", "https://www.genrank.com"),
-		DataDir:       env("DATA_DIR", "data"),
-		CallInterval:  duration("COLLECT_CALL_INTERVAL", 7*time.Second), // under 10 calls/min, the limit of a key issued on the site
-		CheckInterval: duration("COLLECT_CHECK_INTERVAL", time.Hour),
+		Addr:            ":" + env("PORT", "8080"),
+		DatabaseURL:     os.Getenv("DATABASE_URL"),
+		APIKey:          os.Getenv("GENRANK_API_KEY"),
+		APIBase:         env("GENRANK_BASE_URL", "https://www.genrank.com"),
+		DataDir:         env("DATA_DIR", "data"),
+		CallInterval:    duration("COLLECT_CALL_INTERVAL", 7*time.Second), // under 10 calls/min, the limit of a key issued on the site
+		CheckInterval:   duration("COLLECT_CHECK_INTERVAL", time.Hour),
+		LookupBudget:    number("LOOKUP_DAILY_BUDGET", 150),
+		SearchPerMinute: number("SEARCH_PER_MINUTE", 30),
 	}
 }
 
@@ -78,19 +87,29 @@ func run(log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	terms, err := catalog.LoadTerms(cfg.DataDir + "/terms.yml")
+	if err != nil {
+		return err
+	}
 
 	holder := &snapshot.Holder{}
 	refresher := &snapshot.Refresher{
-		Source: st, Aliases: aliases, Holder: holder,
+		Source: st, Aliases: aliases, Terms: terms, Holder: holder,
 		Now: time.Now, Every: cfg.CheckInterval, Log: log,
 	}
 	if err := refresher.Reload(ctx); err != nil {
 		return err
 	}
+	search := &lookup.Service{
+		Store: st, States: holder, Reloader: refresher, Log: log,
+		Budget: lookup.NewBudget(0, time.Now), // no key, nothing to spend
+	}
 	if cfg.APIKey == "" {
 		log.Warn("GENRANK_API_KEY not set: serving stored data only")
 	} else {
 		client := genrank.NewClient(cfg.APIBase, cfg.APIKey)
+		search.Source = client
+		search.Budget = lookup.NewBudget(cfg.LookupBudget, time.Now)
 		refresher.Runner = &collector.Collector{
 			Source: client, Store: st,
 			Interval: cfg.CallInterval, Backoff: time.Minute, Log: log,
@@ -106,8 +125,11 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	srv := &http.Server{
-		Addr:              cfg.Addr,
-		Handler:           (&api.Handler{State: holder, Situations: situations, Web: webFS}).Routes(),
+		Addr: cfg.Addr,
+		Handler: (&api.Handler{
+			State: holder, Situations: situations, Lookup: search,
+			Limit: api.NewLimiter(cfg.SearchPerMinute, time.Now), Web: webFS,
+		}).Routes(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	go func() {
@@ -135,4 +157,13 @@ func duration(key string, def time.Duration) time.Duration {
 		return d
 	}
 	return def
+}
+
+// number reads an integer from the environment, or the default when it is unset or not a number.
+func number(name string, def int) int {
+	n, err := strconv.Atoi(os.Getenv(name))
+	if err != nil {
+		return def
+	}
+	return n
 }

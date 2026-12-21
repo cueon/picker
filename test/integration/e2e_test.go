@@ -16,6 +16,7 @@ import (
 
 	"picklist/api"
 	"picklist/application/collector"
+	"picklist/application/lookup"
 	"picklist/application/snapshot"
 	"picklist/domain/match"
 	"picklist/domain/situation"
@@ -24,33 +25,57 @@ import (
 	"picklist/test/testdb"
 )
 
-// fakeGenRank serves a category list and one ranking per category, and counts
-// ranking calls so tests can tell whether anything was fetched.
+// fakeGenRank serves the category list and one ranking per category in the
+// shape of the real API, and counts calls so tests can tell what was fetched.
 type fakeGenRank struct {
 	srv      *httptest.Server
 	rankings atomic.Int32
+	lists    atomic.Int32
+	asked    atomic.Int32 // searches by words (the q parameter)
 	down     atomic.Bool
+	week     atomic.Value // the week_start the source reports
 }
 
 func newFakeGenRank(t *testing.T, key string) *fakeGenRank {
 	f := &fakeGenRank{}
-	data := map[string]string{
-		"ott":   `{"category":{"key":"ott","name_ko":"영상 스트리밍 앱"},"week_start":"2026-12-13","previous_week":"2026-12-06","rankings":[{"rank":1,"name":"넷플릭스","previous_rank":2},{"rank":2,"name":"TVING","previous_rank":1},{"rank":3,"name":"쿠팡플레이"}]}`,
-		"movie": `{"category":{"key":"movie","name_ko":"영화 앱"},"rankings":[{"rank":1,"name":"넷플릭스"},{"rank":2,"name":"TVING"}]}`,
-		"phone": `{"category":{"key":"phone","name_ko":"스마트폰"},"rankings":[{"rank":1,"name":"삼성전자"},{"rank":2,"name":"Apple"}]}`,
+	f.week.Store("2026-12-13")
+	ranking := func(name, rows string) string {
+		return `{"category":{"key":"x","name_ko":"` + name + `"},"week_start":"` + f.week.Load().(string) +
+			`","previous_week":"2026-12-06","rankings":[` + rows + `]}`
 	}
+	data := func() map[string]string {
+		return map[string]string{
+			"ott":   ranking("영상 스트리밍 앱", `{"rank":1,"name":"넷플릭스","previous_rank":2},{"rank":2,"name":"TVING","previous_rank":1},{"rank":3,"name":"쿠팡플레이"}`),
+			"movie": ranking("영화 앱", `{"rank":1,"name":"넷플릭스"},{"rank":2,"name":"TVING"}`),
+			"phone": ranking("스마트폰", `{"rank":1,"name":"삼성전자"},{"rank":2,"name":"Apple"}`),
+			"major": ranking("대형 가전", `{"rank":1,"name":"LG전자"},{"rank":2,"name":"삼성전자"}`),
+		}
+	}
+	list := `{"total":5,"categories":[
+	  {"key":"ott","name_ko":"영상 스트리밍 앱","level":3,"parent_key":"software","brands":50,"leaders":[{"name":"넷플릭스","score":9}]},
+	  {"key":"movie","name_ko":"영화 앱","level":3,"parent_key":"software","brands":20,"leaders":[]},
+	  {"key":"phone","name_ko":"스마트폰","level":3,"parent_key":"products","brands":40,"leaders":[]},
+	  {"key":"major","name_ko":"대형 가전","level":3,"parent_key":"products","brands":400,"leaders":[{"name":"LG전자","score":9},{"name":"삼성전자","score":8}]},
+	  {"key":"cooking","name_ko":"요리 도구","level":3,"parent_key":"products","brands":30,"leaders":[{"name":"휘슬러","score":5}]}]}`
+
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer "+key {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
 		if r.URL.Path == "/api/v2/categories" {
-			io.WriteString(w, `{"categories":[{"slug":"ott"},{"slug":"movie"},{"slug":"phone"}]}`)
+			if r.URL.Query().Get("q") != "" {
+				f.asked.Add(1)
+				io.WriteString(w, `{"categories":[{"key":"cooking","name_ko":"요리 도구","level":3,"brands":30,"leaders":[{"name":"휘슬러","score":5}]}]}`)
+				return
+			}
+			f.lists.Add(1)
+			io.WriteString(w, list)
 			return
 		}
 		slug := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/v2/categories/"), "/")[0]
 		f.rankings.Add(1)
-		if body, ok := data[slug]; ok && !f.down.Load() {
+		if body, ok := data()[slug]; ok && !f.down.Load() {
 			io.WriteString(w, body)
 			return
 		}
@@ -85,17 +110,22 @@ func setup(t *testing.T, gr *fakeGenRank) *env {
 	client := genrank.NewClient(gr.srv.URL, "k")
 	clk := &clock{t: time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)} // 2026-W51
 	holder := &snapshot.Holder{}
+	terms := map[string][]string{"냉장고": {"major"}}
 
 	situations := []situation.Situation{{ID: "s", Name: "자취", Items: []situation.SituationItem{{Label: "영상 스트리밍", Category: "ott"}}}}
 	r := &snapshot.Refresher{
-		Source: st, Aliases: aliases, Holder: holder, Now: clk.Now, Log: log,
+		Source: st, Aliases: aliases, Terms: terms, Holder: holder, Now: clk.Now, Log: log,
 		Runner: &collector.Collector{Source: client, Store: st, Log: log},
 		Slugs: func(context.Context) []string {
 			return collector.SituationSlugs(situations, []string{"movie", "phone"})
 		},
 	}
+	search := &lookup.Service{
+		Source: client, Store: st, States: holder, Reloader: r, Log: log,
+		Budget: lookup.NewBudget(10, time.Now),
+	}
 	return &env{refresher: r, holder: holder, clock: clk,
-		server: (&api.Handler{State: holder, Situations: situations}).Routes()}
+		server: (&api.Handler{State: holder, Situations: situations, Lookup: search}).Routes()}
 }
 
 func (e *env) post(t *testing.T, path, body string) (int, map[string]any) {
@@ -128,7 +158,7 @@ func TestFullPipeline(t *testing.T) {
 
 	e.refresher.Check(ctx)
 
-	if code, st := e.get(t, "/api/status"); code != 200 || st["ready"] != true || st["week"] != "2026-W51" || st["categories"].(float64) != 3 {
+	if code, st := e.get(t, "/api/status"); code != 200 || st["ready"] != true || st["week"] != "2026-12-13" || st["categories"].(float64) != 3 {
 		t.Fatalf("status = %v", st)
 	}
 
@@ -194,10 +224,11 @@ func TestNextWeekFailureKeepsServingLastWeek(t *testing.T) {
 	e.refresher.Check(ctx)
 
 	e.clock.t = e.clock.t.AddDate(0, 0, 7) // 2026-W52
+	gr.week.Store("2026-12-20")
 	gr.down.Store(true)
 	e.refresher.Check(ctx)
 
-	if s := e.holder.Current(); s == nil || s.Week != "2026-W51" {
+	if s := e.holder.Current(); s == nil || s.Week != "2026-12-13" {
 		t.Fatalf("with GenRank down the previous week must keep serving, got %+v", s)
 	}
 	if code, _ := e.post(t, "/api/receipt", `{"items":["넷플릭스"]}`); code != 200 {
@@ -207,7 +238,7 @@ func TestNextWeekFailureKeepsServingLastWeek(t *testing.T) {
 	// GenRank recovers: the next check finishes the week.
 	gr.down.Store(false)
 	e.refresher.Check(ctx)
-	if s := e.holder.Current(); s == nil || s.Week != "2026-W52" {
+	if s := e.holder.Current(); s == nil || s.Week != "2026-12-20" {
 		t.Fatalf("after recovery the new week must be served, got %+v", s)
 	}
 }
@@ -218,5 +249,87 @@ func TestWrongAPIKeyServesNothing(t *testing.T) {
 	e.refresher.Check(context.Background())
 	if e.holder.Current() != nil {
 		t.Fatal("a rejected key must not produce a snapshot")
+	}
+}
+
+func TestSearchFindsCategoriesByNameTermAndQuestion(t *testing.T) {
+	gr := newFakeGenRank(t, "k")
+	e := setup(t, gr)
+	e.refresher.Check(context.Background())
+	listCalls := gr.lists.Load()
+	if listCalls != 1 {
+		t.Fatalf("the category list was fetched %d times in one collection, want 1", listCalls)
+	}
+
+	// By part of the name: no call to the source.
+	_, out := e.get(t, "/api/search?q=%EC%8A%A4%EB%A7%88%ED%8A%B8%ED%8F%B0") // 스마트폰
+	cats := out["categories"].([]any)
+	if len(cats) != 1 || cats[0].(map[string]any)["key"] != "phone" {
+		t.Fatalf("by name: %v", out)
+	}
+	// By a listed term: 냉장고 is in no category name.
+	_, out = e.get(t, "/api/search?q=%EB%83%89%EC%9E%A5%EA%B3%A0")
+	cats = out["categories"].([]any)
+	if len(cats) != 1 || cats[0].(map[string]any)["key"] != "major" || cats[0].(map[string]any)["via"] != "term" {
+		t.Fatalf("by term: %v", out)
+	}
+	leaders := cats[0].(map[string]any)["leaders"].([]any)
+	if len(leaders) != 2 || leaders[0].(map[string]any)["name"] != "LG전자" {
+		t.Fatalf("the top three of every category come with the list: %v", leaders)
+	}
+	if gr.asked.Load() != 0 {
+		t.Fatal("name and term searches must not ask the source")
+	}
+	// By meaning: nothing local fits, so the source is asked once and remembered.
+	for i := 0; i < 3; i++ {
+		_, out = e.get(t, "/api/search?q=%ED%9C%98%EC%8A%AC%EB%9F%AC%20%EB%83%84%EB%B9%84") // 휘슬러 냄비
+		cats = out["categories"].([]any)
+		if len(cats) != 1 || cats[0].(map[string]any)["key"] != "cooking" {
+			t.Fatalf("by question: %v", out)
+		}
+	}
+	if gr.asked.Load() != 1 {
+		t.Fatalf("the source was asked %d times, want 1", gr.asked.Load())
+	}
+}
+
+func TestCategoryPageFetchesWhatTheWeeklyRunDidNotCollect(t *testing.T) {
+	gr := newFakeGenRank(t, "k")
+	e := setup(t, gr)
+	e.refresher.Check(context.Background())
+	before := gr.rankings.Load()
+
+	// "major" is in the category list but is not used by any situation.
+	code, page := e.get(t, "/api/categories/major")
+	picks := page["picks"].([]any)
+	if code != 200 || page["complete"] != true || len(picks) != 2 || picks[0].(map[string]any)["name"] != "LG전자" {
+		t.Fatalf("page = %v", page)
+	}
+	if gr.rankings.Load() != before+1 {
+		t.Fatalf("one fetch expected, got %d", gr.rankings.Load()-before)
+	}
+
+	// The second visit, and a restart, are served from storage.
+	e.get(t, "/api/categories/major")
+	if err := e.refresher.Reload(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, page = e.get(t, "/api/categories/major"); page["complete"] != true || gr.rankings.Load() != before+1 {
+		t.Fatalf("stored ranking must be reused: page=%v calls=%d", page, gr.rankings.Load()-before)
+	}
+
+	// And its brands are now known to the rest of the service.
+	if code, _ := e.get(t, "/api/brands/"+match.Key("LG전자")); code != 200 {
+		t.Fatalf("brand card status = %d, want 200 after the ranking was added", code)
+	}
+}
+
+func TestUnknownCategoryNeverCostsACall(t *testing.T) {
+	gr := newFakeGenRank(t, "k")
+	e := setup(t, gr)
+	e.refresher.Check(context.Background())
+	before := gr.rankings.Load()
+	if code, _ := e.get(t, "/api/categories/not-in-the-list"); code != http.StatusNotFound || gr.rankings.Load() != before {
+		t.Fatalf("status=%d calls=%d", code, gr.rankings.Load()-before)
 	}
 }

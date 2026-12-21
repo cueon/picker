@@ -84,3 +84,16 @@ func TestShippedSituationsLoad(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadTerms(t *testing.T) {
+	got, err := LoadTerms(write(t, "# 주석\n냉장고: [major]\n침대: [furniture, mattresses]\n"))
+	if err != nil || len(got) != 2 || got["냉장고"][0] != "major" || len(got["침대"]) != 2 {
+		t.Fatalf("terms = %v err=%v", got, err)
+	}
+}
+
+func TestLoadTermsRejectsATermWithoutACategory(t *testing.T) {
+	if _, err := LoadTerms(write(t, "냉장고: []\n")); err == nil {
+		t.Fatal("a term that points nowhere must be an error")
+	}
+}
