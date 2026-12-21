@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { HeroArt } from "@/components/Art";
 import { Footer } from "@/components/Footer";
 import { SearchBox } from "@/components/SearchBox";
 import { ErrorBox, Loading } from "@/components/StateViews";
@@ -23,11 +24,14 @@ export default function Home() {
 
   return (
     <>
-      <h1>
-        뭐 사지?
-        <br />
-        <span className="accent">AI한테 물어봐요</span>
-      </h1>
+      <div className="hero">
+        <h1>
+          뭐 사지?
+          <br />
+          <span className="accent">AI한테 물어봐요</span>
+        </h1>
+        <HeroArt className="hero-art" />
+      </div>
       <p className="lead">물건이나 브랜드를 검색하면, AI가 많이 추천한 브랜드를 순위로 보여 드려요.</p>
 
       {status && !status.ready && (

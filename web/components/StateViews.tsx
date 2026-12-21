@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EmptyArt } from "./Art";
 
 /** Placeholder lines while a page loads. */
 export function Loading({ label }: { label: string }) {
@@ -19,6 +20,7 @@ export function Loading({ label }: { label: string }) {
 export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <div className="errorbox" role="alert">
+      <EmptyArt className="empty-art" />
       <p>{message}</p>
       <div className="actions">
         {onRetry && (

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { EmptyArt } from "@/components/Art";
 import { ErrorBox, Loading } from "@/components/StateViews";
 import { search } from "@/lib/api";
 import { searchable } from "@/lib/query";
@@ -98,11 +99,14 @@ export function SearchBox({ onActive }: { onActive?: (active: boolean) => void }
               </div>
             )}
             {data.categories.length === 0 && data.brands.length === 0 && (
-              <p className="hint" role="status">
-                {data.limited
-                  ? "지금은 이름이 같은 것만 찾을 수 있어요. 조금 뒤에 다시 해 보시거나 다른 말로 검색해 보세요."
-                  : "찾지 못했어요. 다른 말로 검색해 보세요. 예: 청소기, 노트북, 이사."}
-              </p>
+              <div className="empty" role="status">
+                <EmptyArt className="empty-art" />
+                <p className="hint">
+                  {data.limited
+                    ? "지금은 이름이 같은 것만 찾을 수 있어요. 조금 뒤에 다시 해 보시거나 다른 말로 검색해 보세요."
+                    : "찾지 못했어요. 다른 말로 검색해 보세요. 예: 청소기, 노트북, 이사."}
+                </p>
+              </div>
             )}
           </>
         )}

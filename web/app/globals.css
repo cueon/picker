@@ -25,8 +25,9 @@
   --shadow-2: light-dark(rgba(40, 30, 10, .07), rgba(0, 0, 0, .4));
   --shadow: 0 1px 2px var(--shadow-1), 0 10px 28px var(--shadow-2);
   --radius: 16px;
-  --sans: system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
-  --mono: ui-monospace, "SF Mono", Menlo, "Apple SD Gothic Neo", monospace;
+  /* Pretendard(SIL OFL)를 앱과 함께 내려준다. 영수증 이미지 저장에도 같은 글꼴이 들어간다. */
+  --sans: "Pretendard Variable", Pretendard, system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  --mono: var(--sans);
 
   --rank-base: light-dark(#efeadb, #34312680);
   --rank-1: light-dark(#f6dd8a, #7d6a1f);
@@ -53,7 +54,7 @@ body {
 }
 main { max-width: 600px; margin: 0 auto; padding: 8px 20px 64px; }
 a { color: inherit; }
-h1 { font-size: 2.1rem; line-height: 1.2; letter-spacing: -.03em; margin: 18px 0 10px; }
+h1 { font-size: 2.1rem; line-height: 1.2; letter-spacing: -.03em; margin: 18px 0 10px; font-weight: 800; }
 h2 { letter-spacing: -.02em; }
 .accent { color: var(--accent); }
 .lead { color: var(--muted); margin: 0 0 22px; font-size: 1.05rem; }
@@ -141,7 +142,7 @@ textarea {
   position: relative; margin-bottom: 28px; padding: 26px 22px 28px; background: var(--paper);
   /* 어두운 화면에서도 종이는 밝게 둔다. color-scheme 을 바꾸면 이 안의 light-dark() 값이 밝은 쪽으로 풀린다. */
   color-scheme: light; color: var(--ink);
-  font-family: var(--mono); font-size: .95rem; border-radius: 6px 6px 0 0; box-shadow: var(--shadow);
+  font-family: var(--mono); font-size: .95rem; font-variant-numeric: tabular-nums; border-radius: 6px 6px 0 0; box-shadow: var(--shadow);
 }
 .paper::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 10px;
@@ -230,3 +231,15 @@ footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line);
 }
 .themebtn:hover { color: var(--ink); border-color: var(--accent); }
 .themebtn svg { width: 16px; height: 16px; }
+
+/* 그림 */
+.hero { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hero h1 { margin-bottom: 10px; }
+.hero-art { flex: none; width: 128px; height: auto; margin-right: -6px; }
+.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 8px 4px; text-align: center; }
+.empty-art { width: 120px; height: auto; }
+.empty p { margin: 0; }
+@media (max-width: 480px) { .hero-art { width: 104px; } }
+.errorbox { text-align: center; }
+.errorbox .actions { justify-content: center; }
+.errorbox .empty-art { margin: 0 auto 6px; display: block; }
