@@ -45,6 +45,8 @@ export function AiMarks({ verdicts, captions = true }: { verdicts: Verdict[]; ca
               <Logo modelId={v.modelId} label={v.label} />
             </span>
             {captions && !m.official && <small>{m.caption}</small>}
+            {/* ChatGPT 로고에는 이름이 들어 있어 글자 줄이 없다. 빈 줄을 두어 칩이 다른 서비스와 같은 높이에 놓이게 한다. */}
+            {captions && m.official && <small className="ai-spacer" aria-hidden="true">&nbsp;</small>}
             <i className="ai-chip">{v.on ? "✓" : "✕"}</i>
           </span>
         );
