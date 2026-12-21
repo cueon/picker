@@ -17,6 +17,8 @@ const (
 	TopicID       = "topic"
 	// BasisQuestions marks a topic found through the questions GenRank asked the AI services.
 	BasisQuestions = "questions"
+	// BasisNearest marks a topic made of the closest categories when nothing fitted well.
+	BasisNearest = "nearest"
 )
 
 // stopWords are the words of a question that say nothing about the topic.
@@ -74,6 +76,12 @@ func TopicWords(query string) []string {
 // each once, and the narrower ones when a category and its parent both came back.
 // It returns nothing when there are fewer than MinTopicItems.
 func TopicItems(cats []ranking.CategoryRef) []SituationItem {
+	return TopicItemsMin(cats, MinTopicItems)
+}
+
+// TopicItemsMin is TopicItems with its own least number of items; the nearest
+// categories are taken even when there is only one.
+func TopicItemsMin(cats []ranking.CategoryRef, min int) []SituationItem {
 	var products []ranking.CategoryRef
 	seen := map[string]bool{}
 	for _, c := range cats {
@@ -96,7 +104,7 @@ func TopicItems(cats []ranking.CategoryRef) []SituationItem {
 			break
 		}
 	}
-	if len(items) < MinTopicItems {
+	if len(items) < min || len(items) == 0 {
 		return nil
 	}
 	return items

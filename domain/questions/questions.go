@@ -72,6 +72,62 @@ const (
 // more, and a category asked about it several times counts more. When a category
 // and its parent both match only the narrower one is kept.
 func (ix *Index) Search(phrase string, limit int) []Hit {
+	return ix.search(phrase, limit, commonShare, relativeFloor)
+}
+
+// Nearest is Search for when nothing fitted well: it accepts commoner words and
+// weaker matches, and when no word matches at all it falls back to the categories
+// whose questions share the most letter pairs with the phrase. It is a guess, so
+// callers say so. It finds nothing only when no letter pair is shared.
+func (ix *Index) Nearest(phrase string, limit int) []Hit {
+	if hits := ix.search(phrase, limit, looseShare, looseFloor); len(hits) > 0 {
+		return hits
+	}
+	return ix.byLetterPairs(phrase, limit)
+}
+
+const (
+	looseShare = 0.3
+	looseFloor = 0.15
+)
+
+func (ix *Index) byLetterPairs(phrase string, limit int) []Hit {
+	if ix == nil || ix.total == 0 {
+		return nil
+	}
+	pairs := map[string]bool{}
+	for _, w := range situation.TopicWords(phrase) {
+		r := []rune(match.Key(w))
+		for i := 0; i+1 < len(r); i++ {
+			pairs[string(r[i:i+2])] = true
+		}
+	}
+	var hits []Hit
+	for i, qs := range ix.texts {
+		text := strings.Join(qs, "") + match.Key(ix.cats[i].Name)
+		n := 0
+		for p := range pairs {
+			if strings.Contains(text, p) {
+				n++
+			}
+		}
+		if n > 0 {
+			hits = append(hits, Hit{Key: ix.cats[i].Key, Score: float64(n)})
+		}
+	}
+	sort.Slice(hits, func(a, b int) bool {
+		if hits[a].Score != hits[b].Score {
+			return hits[a].Score > hits[b].Score
+		}
+		return hits[a].Key < hits[b].Key
+	})
+	if limit > 0 && len(hits) > limit {
+		hits = hits[:limit]
+	}
+	return hits
+}
+
+func (ix *Index) search(phrase string, limit int, common, floor float64) []Hit {
 	if ix == nil || ix.total == 0 {
 		return nil
 	}
@@ -84,7 +140,7 @@ func (ix *Index) Search(phrase string, limit int) []Hit {
 			if df == 0 {
 				continue
 			}
-			if float64(df) > float64(ix.total)*commonShare {
+			if float64(df) > float64(ix.total)*common {
 				break // too common to mean anything, and shorter would be commoner still
 			}
 			weight := math.Log(1+float64(ix.total)/float64(df)) * float64(n) / float64(len(runes))
@@ -125,7 +181,7 @@ func (ix *Index) Search(phrase string, limit int) []Hit {
 	}
 	kept := hits[:0]
 	for _, h := range hits {
-		if h.Score >= relativeFloor*best {
+		if h.Score >= floor*best {
 			kept = append(kept, h)
 		}
 	}

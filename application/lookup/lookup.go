@@ -214,7 +214,7 @@ func (s *Service) Search(ctx context.Context, query string) (SearchResult, error
 		// nothing at all, and no brand: a word that already fits local categories
 		// needs no question (a known word costs no call), and a brand is not a topic.
 		askSource := !res.Limited && len(res.Brands) == 0 && len(res.Categories) == 0
-		if word, basis, items := s.topicFor(ctx, st, query, found, askSource, len(res.Brands) == 0); items != nil {
+		if word, basis, items := s.topicFor(ctx, st, query, found, askSource, len(res.Brands) == 0, len(res.Brands) == 0); items != nil {
 			names := make([]string, 0, len(items))
 			for _, it := range items {
 				names = append(names, it.Label)
@@ -232,7 +232,7 @@ func (s *Service) Search(ctx context.Context, query string) (SearchResult, error
 // name, which only matches because brands are named in the questions); and only
 // then (when askSource) the source, about the first word, which the weekly cache
 // keeps for the week.
-func (s *Service) topicFor(ctx context.Context, st *snapshot.State, query string, found []ranking.CategoryRef, askSource, askQuestions bool) (string, string, []situation.SituationItem) {
+func (s *Service) topicFor(ctx context.Context, st *snapshot.State, query string, found []ranking.CategoryRef, askSource, askQuestions, nearest bool) (string, string, []situation.SituationItem) {
 	words := situation.TopicWords(query)
 	if len(words) == 0 {
 		return "", "", nil
@@ -275,6 +275,26 @@ func (s *Service) topicFor(ctx context.Context, st *snapshot.State, query string
 			return name, "", items
 		}
 	}
+	// Nothing fitted well, but a checklist is still better than an empty page: the
+	// closest categories, marked as a guess. A brand is never a topic.
+	if nearest && askQuestions {
+		cats := append([]ranking.CategoryRef(nil), found...)
+		for _, w := range words {
+			for _, h := range st.Directory.Search(w, topicLookups) {
+				cats = append(cats, h.Category)
+			}
+		}
+		if s.Questions != nil {
+			for _, h := range s.Questions.Index().Nearest(query, topicLookups) {
+				if known, ok := st.Directory.Get(h.Key); ok {
+					cats = append(cats, known)
+				}
+			}
+		}
+		if items := situation.TopicItemsMin(cats, 1); items != nil {
+			return name, situation.BasisNearest, items
+		}
+	}
 	return "", "", nil
 }
 
@@ -289,7 +309,7 @@ func (s *Service) Topic(ctx context.Context, query string) (situation.Situation,
 	if st == nil {
 		return situation.Situation{}, situation.Result{}, ErrNotReady
 	}
-	word, basis, items := s.topicFor(ctx, st, query, nil, true, true)
+	word, basis, items := s.topicFor(ctx, st, query, nil, true, true, true)
 	if items == nil {
 		return situation.Situation{}, situation.Result{}, ErrNotFound
 	}
