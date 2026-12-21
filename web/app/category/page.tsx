@@ -1,6 +1,5 @@
 "use client";
 
-import { toPng } from "html-to-image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useRef } from "react";
@@ -13,6 +12,7 @@ import { forgetCategory, getCategory } from "@/lib/api";
 import { isShoppable } from "@/lib/query";
 import { shopHref } from "@/lib/shop";
 import { useLoad } from "@/lib/useLoad";
+import { saveReceiptImage } from "@/lib/saveImage";
 
 function CategoryView() {
   const key = useSearchParams().get("key") ?? "";
@@ -20,16 +20,7 @@ function CategoryView() {
   const { data, error, retryable, retry } = useLoad(() => getCategory(key), key);
 
   async function save() {
-    if (!paper.current) return;
-    const url = await toPng(paper.current, {
-      pixelRatio: 2,
-      backgroundColor: "#fffdf8",
-      filter: (node) => !(node instanceof HTMLElement && node.classList.contains("shop")),
-    });
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `picklist-${key}.png`;
-    a.click();
+    if (paper.current) await saveReceiptImage(paper.current, `picklist-${key}.png`);
   }
 
   if (!key) return <ErrorBox message="카테고리를 찾지 못했어요." />;

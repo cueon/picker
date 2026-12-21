@@ -1,6 +1,5 @@
 "use client";
 
-import { toPng } from "html-to-image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useRef } from "react";
@@ -9,6 +8,7 @@ import { ErrorBox, Loading } from "@/components/StateViews";
 import { TrendMark } from "@/components/TrendMark";
 import { makeReceipt } from "@/lib/api";
 import { useLoad } from "@/lib/useLoad";
+import { saveReceiptImage } from "@/lib/saveImage";
 
 function ReceiptView() {
   const params = useSearchParams();
@@ -18,12 +18,7 @@ function ReceiptView() {
   const { data: receipt, error, retryable, retry } = useLoad(() => (items.length ? makeReceipt(items) : Promise.reject(new Error("물건을 하나 이상 입력해 주세요."))), key);
 
   async function save() {
-    if (!paper.current) return;
-    const url = await toPng(paper.current, { pixelRatio: 2, backgroundColor: "#fffdf8" });
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "picklist-receipt.png";
-    a.click();
+    if (paper.current) await saveReceiptImage(paper.current, "picklist-receipt.png");
   }
 
   if (error) return <ErrorBox message={error} onRetry={items.length && retryable ? retry : undefined} />;
