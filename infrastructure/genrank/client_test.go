@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"picklist/domain/ranking"
+	"picker/domain/ranking"
 )
 
 func TestRankingsSendsKeyAndParses(t *testing.T) {

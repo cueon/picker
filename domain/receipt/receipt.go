@@ -5,8 +5,8 @@ package receipt
 import (
 	"strings"
 
-	"picklist/domain/index"
-	"picklist/domain/match"
+	"picker/domain/index"
+	"picker/domain/match"
 )
 
 const (

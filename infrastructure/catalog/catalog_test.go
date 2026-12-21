@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"picklist/domain/match"
+	"picker/domain/match"
 )
 
 func write(t *testing.T, content string) string {

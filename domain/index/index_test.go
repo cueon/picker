@@ -3,8 +3,8 @@ package index
 import (
 	"testing"
 
-	"picklist/domain/match"
-	"picklist/domain/ranking"
+	"picker/domain/match"
+	"picker/domain/ranking"
 )
 
 func sample() []Entry {

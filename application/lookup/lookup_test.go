@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"picklist/application/snapshot"
-	"picklist/domain/directory"
-	"picklist/domain/ranking"
+	"picker/application/snapshot"
+	"picker/domain/directory"
+	"picker/domain/ranking"
 )
 
 const week = "2026-12-20"

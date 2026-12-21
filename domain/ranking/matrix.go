@@ -3,7 +3,7 @@ package ranking
 import (
 	"strings"
 
-	"picklist/domain/match"
+	"picker/domain/match"
 )
 
 // Surface is one AI service the index asks, with the weight its answers have in the score.

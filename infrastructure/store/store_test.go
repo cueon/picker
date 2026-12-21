@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"testing"
 
-	"picklist/infrastructure/store"
-	"picklist/test/testdb"
+	"picker/infrastructure/store"
+	"picker/test/testdb"
 )
 
 func open(t *testing.T) (*store.Store, context.Context) {

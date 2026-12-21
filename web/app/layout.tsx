@@ -5,7 +5,7 @@ import { themeInitScript } from "@/lib/theme";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
 
-const title = "픽리스트: 뭐 사지? AI한테 물어봐요";
+const title = "피커: 뭐 사지? AI한테 물어봐요";
 const description =
   "이사, 입학, 캠핑처럼 살 게 많을 때 항목마다 AI가 추천한 브랜드를 한 장으로 모아 드려요. 데이터 출처: GenRank.com";
 
@@ -19,8 +19,8 @@ export const metadata: Metadata = {
     description,
     type: "website",
     locale: "ko_KR",
-    siteName: "픽리스트",
-    images: [{ url: "/og.png", width: 1200, height: 630, alt: "픽리스트: 뭐 사지? AI한테 물어봐요" }],
+    siteName: "피커",
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "피커: 뭐 사지? AI한테 물어봐요" }],
   },
   twitter: { card: "summary_large_image", title, description, images: ["/og.png"] },
 };
@@ -46,7 +46,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <path d="M18 12h28v40l-4-3-5 3-5-3-5 3-5-3-4 3z" fill="#fffdf8" />
               <path d="M24 22h16M24 30h16M24 38h10" stroke="#17604a" strokeWidth="3" strokeLinecap="round" />
             </svg>
-            픽리스트
+            피커
           </a>
           <ThemeToggle />
         </header>

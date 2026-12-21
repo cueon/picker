@@ -1,7 +1,7 @@
 package collector
 
 import (
-	"picklist/domain/situation"
+	"picker/domain/situation"
 )
 
 // SituationSlugs lists the categories to collect: the ones the situations use,

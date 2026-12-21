@@ -18,7 +18,7 @@ function ReceiptView() {
   const { data: receipt, error, retryable, retry } = useLoad(() => (items.length ? makeReceipt(items) : Promise.reject(new Error("물건을 하나 이상 입력해 주세요."))), key);
 
   async function save() {
-    if (paper.current) await saveReceiptImage(paper.current, "picklist-receipt.png");
+    if (paper.current) await saveReceiptImage(paper.current, "picker-receipt.png");
   }
 
   if (error) return <ErrorBox message={error} onRetry={items.length && retryable ? retry : undefined} />;
@@ -27,7 +27,7 @@ function ReceiptView() {
   return (
     <>
       <div className="paper" ref={paper}>
-        <h2>픽리스트 영수증</h2>
+        <h2>피커 영수증</h2>
         <div className="sub">기준 {receipt.week}</div>
         <hr className="rule" />
         {receipt.lines.map((l) => (

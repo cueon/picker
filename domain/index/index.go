@@ -6,8 +6,8 @@ package index
 import (
 	"sort"
 
-	"picklist/domain/match"
-	"picklist/domain/ranking"
+	"picker/domain/match"
+	"picker/domain/ranking"
 )
 
 // Entry is one row of a category ranking.

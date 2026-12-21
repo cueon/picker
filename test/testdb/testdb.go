@@ -1,7 +1,7 @@
 // Package testdb gives integration tests a throw-away PostgreSQL database.
 //
 // Set TEST_DATABASE_URL to a server you can create databases on, for example
-// postgres://picklist:picklist@localhost:5432/picklist?sslmode=disable. Each test
+// postgres://picker:picker@localhost:5432/picker?sslmode=disable. Each test
 // gets its own database that is dropped afterwards, so no existing data is touched.
 package testdb
 
@@ -35,7 +35,7 @@ func New(t *testing.T) string {
 	if _, err := rand.Read(suffix); err != nil {
 		t.Fatal(err)
 	}
-	name := "picklist_test_" + hex.EncodeToString(suffix)
+	name := "picker_test_" + hex.EncodeToString(suffix)
 	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
 		t.Fatalf("create database: %v", err)
 	}

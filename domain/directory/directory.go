@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode"
 
-	"picklist/domain/match"
-	"picklist/domain/ranking"
+	"picker/domain/match"
+	"picker/domain/ranking"
 )
 
 // Why a category was found.

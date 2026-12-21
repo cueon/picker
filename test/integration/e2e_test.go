@@ -14,15 +14,15 @@ import (
 	"testing"
 	"time"
 
-	"picklist/api"
-	"picklist/application/collector"
-	"picklist/application/lookup"
-	"picklist/application/snapshot"
-	"picklist/domain/match"
-	"picklist/domain/situation"
-	"picklist/infrastructure/genrank"
-	"picklist/infrastructure/store"
-	"picklist/test/testdb"
+	"picker/api"
+	"picker/application/collector"
+	"picker/application/lookup"
+	"picker/application/snapshot"
+	"picker/domain/match"
+	"picker/domain/situation"
+	"picker/infrastructure/genrank"
+	"picker/infrastructure/store"
+	"picker/test/testdb"
 )
 
 // fakeGenRank serves the category list and one ranking per category in the

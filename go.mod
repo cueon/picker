@@ -1,4 +1,4 @@
-module picklist
+module picker
 
 go 1.27.5
 

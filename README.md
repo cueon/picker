@@ -1,10 +1,10 @@
-# 픽리스트
+# 피커
 
 이사, 입학, 캠핑 입문처럼 한 번에 살 게 많은 사람이 "뭐 사지?"를 한 장에서 정리하도록 돕는 웹 서비스입니다.
 
 **지금은 이렇게 합니다.** 냉장고, 세탁기, 전자레인지처럼 항목마다 검색하고 후기를 뒤져서 후보를 모읍니다. 항목이 열 개면 검색도 열 번입니다.
 
-**픽리스트로는 이렇게 됩니다.** 물건이나 브랜드를 검색하면(예: "냉장고", "청소기", "삼성전자") AI 서비스가 가장 많이 추천한 브랜드 순위와 지난주 대비 변화가 나옵니다. 한 번에 살 때는 "자취 시작" 같은 상황을 고르면 항목마다 상위 3개 브랜드를 영수증 모양 체크리스트 한 장으로 보여 주고, 그 상황에서 AI가 가장 자주 추천한 브랜드도 한 줄로 알려 줍니다. 후보를 좁힌 다음 "사러 가기"로 쇼핑 검색에 이어집니다.
+**피커로는 이렇게 됩니다.** 물건이나 브랜드를 검색하면(예: "냉장고", "청소기", "삼성전자") AI 서비스가 가장 많이 추천한 브랜드 순위와 지난주 대비 변화가 나옵니다. 한 번에 살 때는 "자취 시작" 같은 상황을 고르면 항목마다 상위 3개 브랜드를 영수증 모양 체크리스트 한 장으로 보여 주고, 그 상황에서 AI가 가장 자주 추천한 브랜드도 한 줄로 알려 줍니다. 후보를 좁힌 다음 "사러 가기"로 쇼핑 검색에 이어집니다.
 
 그 밖에 이런 기능이 있습니다.
 - 브랜드 명함: 브랜드가 어떤 카테고리에 몇 위로 올라 있는지, 어떤 브랜드와 함께 추천되는지 보여 줍니다.
@@ -88,7 +88,7 @@ GENRANK_API_KEY=... go run ./cmd/probe        # 카테고리 목록, 순위 응�
 ### 배포 이미지
 
 ```bash
-docker build --build-arg NEXT_PUBLIC_SITE_URL=https://배포주소 -t picklist .
+docker build --build-arg NEXT_PUBLIC_SITE_URL=https://배포주소 -t picker .
 ```
 
 `NEXT_PUBLIC_SITE_URL`은 링크 미리보기 이미지의 절대 주소에만 쓰이고, 비워도 서비스는 동작합니다.
@@ -101,7 +101,7 @@ go vet ./... && go test ./...                 # PostgreSQL 없이 도는 단위 
 
 # PostgreSQL 통합 테스트(저장소, 수집→서빙 전체 흐름). 테스트마다 임시 DB를 만들고 지웁니다.
 docker compose up -d
-TEST_DATABASE_URL='postgres://picklist:picklist@localhost:5432/picklist?sslmode=disable' go test ./... -count=1
+TEST_DATABASE_URL='postgres://picker:picker@localhost:5432/picker?sslmode=disable' go test ./... -count=1
 ```
 
 `TEST_DATABASE_URL`이 없으면 통합 테스트는 건너뜁니다.

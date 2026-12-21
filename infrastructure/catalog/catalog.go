@@ -9,8 +9,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"picklist/domain/match"
-	"picklist/domain/situation"
+	"picker/domain/match"
+	"picker/domain/situation"
 )
 
 func LoadAliases(path string) (match.Aliases, error) {
