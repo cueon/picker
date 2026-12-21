@@ -127,7 +127,7 @@ func (d *Directory) Search(query string, limit int) []Hit {
 		case word == q:
 			score = 120
 		case strings.HasPrefix(word, q):
-			score = 90
+			score = 70
 		default:
 			continue
 		}
