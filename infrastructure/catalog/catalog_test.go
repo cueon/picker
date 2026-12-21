@@ -3,9 +3,12 @@ package catalog
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"picker/domain/directory"
 	"picker/domain/match"
+	"picker/domain/ranking"
 )
 
 func write(t *testing.T, content string) string {
@@ -95,5 +98,34 @@ func TestLoadTerms(t *testing.T) {
 func TestLoadTermsRejectsATermWithoutACategory(t *testing.T) {
 	if _, err := LoadTerms(write(t, "냉장고: []\n")); err == nil {
 		t.Fatal("a term that points nowhere must be an error")
+	}
+}
+
+// The words people type for their dog reach the pet categories even with a space in them.
+func TestShippedTermsReachThePetCategories(t *testing.T) {
+	terms, err := LoadTerms("../../data/terms.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cats := []ranking.CategoryRef{
+		{Key: "products-pets-dog-food", Name: "강아지 사료 및 간식", Level: 3, Brands: 400},
+		{Key: "products-pets-toys", Name: "반려동물 장난감", Level: 3, Brands: 400},
+		{Key: "products-pets-beds", Name: "반려동물 하우스, 이동장 및 배변용품", Level: 3, Brands: 400},
+	}
+	d := directory.New(cats, terms)
+	for _, skipped := range d.Skipped() {
+		if strings.HasPrefix(skipped, "강아지") {
+			t.Fatalf("a dog term points at a missing category: %s", skipped)
+		}
+	}
+	for query, want := range map[string]string{
+		"강아지 간식":  "products-pets-dog-food",
+		"강아지 장난감": "products-pets-toys",
+		"강아지 침대":  "products-pets-beds",
+	} {
+		hits := d.Search(query, 3)
+		if len(hits) == 0 || hits[0].Category.Key != want || hits[0].Via != directory.ViaTerm {
+			t.Errorf("%q = %+v, want first hit %s via a term", query, hits, want)
+		}
 	}
 }
