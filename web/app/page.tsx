@@ -1,24 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Footer } from "@/components/Footer";
 import { SearchBox } from "@/components/SearchBox";
 import { ErrorBox, Loading } from "@/components/StateViews";
 import { type Status, getSituations, getStatus } from "@/lib/api";
-import { parseItems, receiptHref } from "@/lib/items";
 import { useLoad } from "@/lib/useLoad";
 
 export default function Home() {
-  const router = useRouter();
   const [searching, setSearching] = useState(false);
-  const [text, setText] = useState("");
   const list = useLoad(getSituations, "situations");
   // 상태는 안내 문구에만 쓰므로, 못 받아도 화면을 막지 않는다.
   const status = useLoad<Status>(() => getStatus().catch(() => ({ ready: true })), "status").data;
 
-  const items = parseItems(text);
   const situations = list.data?.situations ?? [];
 
   return (
@@ -58,24 +53,6 @@ export default function Home() {
               ))}
             </div>
           )}
-
-          <details className="more">
-            <summary>가진 물건 여러 개를 한 번에 확인하기</summary>
-            <label htmlFor="items" className="hint">
-              쉼표나 줄바꿈으로 구분해 주세요 (최대 20개)
-            </label>
-            <textarea
-              id="items"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="예: 넷플릭스, 쿠팡플레이, 컴포즈커피"
-            />
-            <div className="actions">
-              <button className="btn" disabled={items.length === 0} onClick={() => router.push(receiptHref(items))}>
-                영수증 뽑기
-              </button>
-            </div>
-          </details>
         </>
       )}
       <Footer week={status?.week} />
