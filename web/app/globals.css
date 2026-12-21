@@ -241,12 +241,37 @@ footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line);
 .errorbox .actions { justify-content: center; }
 .errorbox .empty-art { margin: 0 auto 6px; display: block; }
 
-/* AI 서비스별 추천 차이: 점은 서비스, 켜진 점은 추천했다는 뜻. 색만으로 구분하지 않도록 글자도 함께 쓴다. */
+/* AI 서비스별 추천 차이: 로고는 서비스, 켜진 로고는 추천했다는 뜻. 색만으로 구분하지 않도록 사선과 글자도 함께 쓴다. */
 .pickblock { padding-bottom: 6px; }
-.agree { display: flex; align-items: center; gap: 8px; margin: 0 0 4px 32px; font-family: var(--sans); font-size: .78rem; color: var(--muted); }
-.agree-dots { display: inline-flex; gap: 4px; }
-.agree-dots i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #b9b3a2; background: transparent; }
-.agree-dots i.on { background: var(--accent); border-color: var(--accent); }
+.agree { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 4px 32px; font-family: var(--sans); font-size: .78rem; color: var(--muted); }
+/* AI 서비스별 로고: 켜진 것은 그 서비스의 색, 꺼진 것은 회색에 사선 */
+.ai-marks { display: inline-flex; flex-wrap: wrap; gap: 6px 4px; align-items: flex-start; }
+.ai-mark { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; min-width: 34px; }
+.ai-logo { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; }
+.ai-mark small { font-size: .62rem; line-height: 1.1; white-space: nowrap; font-weight: 600; }
+.ai-mark.off { color: var(--muted); }
+.ai-mark.off .ai-logo { opacity: .38; }
+.ai-mark.off .ai-logo::after {
+  content: ""; position: absolute; left: -2px; right: -2px; top: 50%; border-top: 2px solid currentColor; transform: rotate(-45deg);
+}
+.ai-mark.off small { opacity: .7; }
+/* ChatGPT 공식 로고: 원본 그대로 두고 흐리게 하거나 사선을 긋지 않는다. 테마에 따라 검정과 흰색 파일 중 하나만 보인다. */
+.ai-mark.official .ai-logo { width: auto; height: 20px; }
+.ai-mark.official .ai-logo img { height: 100%; width: auto; display: block; }
+.ai-mark.official.off .ai-logo { opacity: 1; }
+.ai-mark.official.off .ai-logo::after { content: none; }
+.ai-mark.official small { color: var(--accent); font-weight: 700; }
+.ai-mark.official.off small { color: var(--muted); font-weight: 600; opacity: 1; }
+.ai-logo img.oai-white { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ai-logo img.oai-black { display: none; }
+  :root:not([data-theme="light"]) .ai-logo img.oai-white { display: block; }
+}
+:root[data-theme="dark"] .ai-logo img.oai-black { display: none; }
+:root[data-theme="dark"] .ai-logo img.oai-white { display: block; }
+:root[data-theme="light"] .ai-logo img.oai-white { display: none; }
+:root[data-theme="light"] .ai-logo img.oai-black { display: block; }
+.ai-glyph { font-size: .66rem; font-weight: 800; letter-spacing: -.02em; padding: 2px 3px; border: 1.5px solid currentColor; border-radius: 6px; }
 .agree.all .agree-text { color: var(--accent); font-weight: 700; }
 .agree.some .agree-text { color: var(--muted); }
 
@@ -261,7 +286,8 @@ footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line);
 .consensus-block ul { margin: 0; padding: 0; list-style: none; font-size: .88rem; line-height: 1.55; }
 .consensus-block li { color: var(--ink); }
 .agree.compact { margin-left: 32px; margin-bottom: 2px; }
-.agree.compact .agree-dots i { width: 8px; height: 8px; }
+.agree.compact .ai-logo { width: 18px; height: 18px; }
+.agree.compact .ai-marks { gap: 6px; }
 
 /* 공유 이미지: 화면 밖에 고정 크기로 그려 두었다가 이미지로만 쓴다. 색은 화면 테마를 따른다. */
 .sharecard {
@@ -287,7 +313,7 @@ footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line);
 .card-block li { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 6px 0; }
 .card-item { grid-column: 1 / 3; font-size: .78rem; color: var(--muted); }
 .card-name { font-weight: 700; }
-.card-count { display: inline-flex; align-items: center; gap: 6px; font-size: .85rem; font-weight: 700; white-space: nowrap; }
-.card-ais { margin: 14px 0 0; font-size: .74rem; color: var(--muted); text-align: center; }
+.card-count { font-size: .85rem; font-weight: 700; white-space: nowrap; }
+.card-marks { grid-column: 1 / 3; margin-top: 6px; }
 .card-foot { display: flex; justify-content: space-between; font-size: .8rem; color: var(--muted); }
 .card-url { font-weight: 700; color: var(--accent-strong); }

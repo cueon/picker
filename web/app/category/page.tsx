@@ -101,8 +101,8 @@ function CategoryView() {
       </div>
       {data.ais && data.ais.length > 0 && (
         <p className="hint">
-          점은 AI 서비스예요. 켜진 점은 그 서비스가 이 브랜드를 추천했다는 뜻이고, 점에 대면 횟수가 나와요(
-          {data.ais.map((a) => a.label).join(", ")}).
+          로고는 AI 서비스예요. 색이 켜진 로고는 그 서비스가 이 브랜드를 추천했다는 뜻이고, 회색에 사선이 그어진 로고는
+          추천하지 않았다는 뜻이에요. 로고에 대면 서비스 이름이 나와요.
         </p>
       )}
       <p className="hint">

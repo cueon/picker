@@ -51,6 +51,7 @@ export type Highlight = {
   rank: number;
   count: number;
   total: number;
+  cells: { model_id: string; trials: number; mentions: number }[];
 };
 
 export type SituationItem = {

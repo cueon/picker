@@ -1,18 +1,10 @@
 import type { AI, Highlight } from "@/lib/api";
 import { hook } from "@/lib/consensus";
 
-/** One dot per AI service; the first `count` are filled. Which AI is which does not matter on the card. */
-function CountDots({ count, total }: { count: number; total: number }) {
-  return (
-    <span className="agree-dots" aria-hidden="true">
-      {Array.from({ length: total }, (_, i) => (
-        <i key={i} className={i < count ? "on" : ""} />
-      ))}
-    </span>
-  );
-}
+import { verdictsOf } from "@/lib/agreement";
+import { AiMarks } from "./AiMarks";
 
-function Block({ title, tone, items }: { title: string; tone: "unanimous" | "split"; items: Highlight[] }) {
+function Block({ title, tone, items, ais }: { title: string; tone: "unanimous" | "split"; items: Highlight[]; ais: AI[] }) {
   if (items.length === 0) return null;
   return (
     <section className={`card-block ${tone}`}>
@@ -25,8 +17,10 @@ function Block({ title, tone, items }: { title: string; tone: "unanimous" | "spl
               {h.rank}위 {h.name}
             </span>
             <span className="card-count">
-              <CountDots count={h.count} total={h.total} />
               {h.count}/{h.total}
+            </span>
+            <span className="card-marks">
+              <AiMarks verdicts={verdictsOf(ais, h.cells ?? [])} />
             </span>
           </li>
         ))}
@@ -68,9 +62,8 @@ export function ConsensusCard({
       <div className="sub">AI {ais.length}곳에 물어봤어요, 기준 {week}</div>
       {line && <p className="card-hook">{line}</p>}
       <hr className="rule" />
-      <Block title="AI가 만장일치로 추천해요" tone="unanimous" items={unanimous} />
-      <Block title="AI끼리 의견이 갈려요" tone="split" items={split} />
-      {ais.length > 0 && <p className="card-ais">{ais.map((a) => a.label).join(", ")}</p>}
+      <Block title="AI가 만장일치로 추천해요" tone="unanimous" items={unanimous} ais={ais} />
+      <Block title="AI끼리 의견이 갈려요" tone="split" items={split} ais={ais} />
       <hr className="rule" />
       <div className="card-foot">
         <div>출처: GenRank.com</div>

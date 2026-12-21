@@ -77,6 +77,9 @@ type Highlight struct {
 	Rank    int    `json:"rank"`
 	Count   int    `json:"count"`
 	Total   int    `json:"total"`
+	// Cells is what each AI service said, in the order of Result.AIs, so a shared
+	// card can show which services recommend the brand.
+	Cells []ranking.Cell `json:"cells"`
 }
 
 // Matrices gives the matrix of a category when it is known.
@@ -185,7 +188,7 @@ func WithAgreement(res Result, s Situation, m Matrices) Result {
 				continue
 			}
 			item.Agreement[p.BrandID] = a
-			h := Highlight{Item: item.Label, BrandID: p.BrandID, Name: p.Name, Rank: p.Rank, Count: a.Count, Total: a.Total}
+			h := Highlight{Item: item.Label, BrandID: p.BrandID, Name: p.Name, Rank: p.Rank, Count: a.Count, Total: a.Total, Cells: a.Cells}
 			switch {
 			case a.Count == a.Total:
 				unanimous = append(unanimous, h)
