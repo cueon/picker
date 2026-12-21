@@ -7,7 +7,7 @@ import { Suspense, useRef } from "react";
 import { Footer } from "@/components/Footer";
 import { ErrorBox, Loading } from "@/components/StateViews";
 import { TrendMark } from "@/components/TrendMark";
-import { getCategory } from "@/lib/api";
+import { forgetCategory, getCategory } from "@/lib/api";
 import { isShoppable } from "@/lib/query";
 import { shopHref } from "@/lib/shop";
 import { useLoad } from "@/lib/useLoad";
@@ -84,7 +84,13 @@ function CategoryView() {
             이미지로 저장
           </button>
         ) : (
-          <button className="btn" onClick={retry}>
+          <button
+            className="btn"
+            onClick={() => {
+              forgetCategory(key);
+              retry();
+            }}
+          >
             전체 순위 다시 불러오기
           </button>
         )}

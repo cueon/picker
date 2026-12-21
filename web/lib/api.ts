@@ -1,3 +1,5 @@
+import { AnswerCache } from "./cache";
+
 export type Trend = "up" | "down" | "same" | "new";
 
 export type Brand = { id: string; name: string };
@@ -75,6 +77,14 @@ export function isRetryable(e: Error): boolean {
   return !(e instanceof ApiError) || e.status >= 500;
 }
 
+const answers = new AnswerCache();
+const FIVE_MINUTES = 5 * 60_000;
+const HALF_MINUTE = 30_000;
+
+/** A GET whose answer may be remembered; the server keeps incomplete answers for less, and so do we. */
+const remembered = <T>(path: string, ttl: (answer: T) => number = () => FIVE_MINUTES) =>
+  answers.get(path, () => request<T>(path), ttl);
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
@@ -87,9 +97,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export const getSituations = () => request<{ situations: SituationSummary[] }>("/api/situations");
+export const getSituations = () => remembered<{ situations: SituationSummary[] }>("/api/situations");
 
-export const getSituation = (id: string) => request<SituationResult>(`/api/situations/${encodeURIComponent(id)}`);
+export const getSituation = (id: string) => remembered<SituationResult>(`/api/situations/${encodeURIComponent(id)}`);
 
 export const makeReceipt = (items: string[]) =>
   request<Receipt>("/api/receipt", {
@@ -99,11 +109,11 @@ export const makeReceipt = (items: string[]) =>
   });
 
 export const getBrand = (id: string) =>
-  request<{ week: string; prevWeek?: string; card: Card }>(`/api/brands/${encodeURIComponent(id)}`);
+  remembered<{ week: string; prevWeek?: string; card: Card }>(`/api/brands/${encodeURIComponent(id)}`);
 
 export type Status = { ready: boolean; week?: string; prevWeek?: string; brands?: number; categories?: number };
 
-export const getStatus = () => request<Status>("/api/status");
+export const getStatus = () => remembered<Status>("/api/status", () => HALF_MINUTE);
 
 export type Leader = { rank: number; name: string };
 export type CategoryHit = {
@@ -131,6 +141,13 @@ export type CategoryPage = {
   leaders: Leader[];
 };
 
-export const search = (q: string) => request<SearchResult>(`/api/search?q=${encodeURIComponent(q)}`);
+export const search = (q: string) =>
+  remembered<SearchResult>(`/api/search?q=${encodeURIComponent(q)}`, (a) => (a.limited ? HALF_MINUTE : FIVE_MINUTES));
 
-export const getCategory = (key: string) => request<CategoryPage>(`/api/categories/${encodeURIComponent(key)}`);
+const categoryPath = (key: string) => `/api/categories/${encodeURIComponent(key)}`;
+
+/** For "try again" on a page that only had the top three: ask the server again, not the memory. */
+export const forgetCategory = (key: string) => answers.forget(categoryPath(key));
+
+export const getCategory = (key: string) =>
+  remembered<CategoryPage>(categoryPath(key), (a) => (a.complete ? FIVE_MINUTES : HALF_MINUTE));
