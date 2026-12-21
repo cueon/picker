@@ -256,7 +256,7 @@ footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line);
 .ai-mark.on .ai-chip { background: var(--accent); color: var(--bg); }
 .ai-mark.off .ai-chip { background: var(--line); color: var(--muted); }
 /* ChatGPT 공식 로고는 가로로 길고, 테마에 따라 검정과 흰색 파일 중 하나만 보인다 */
-.ai-mark.official .ai-logo { width: auto; height: 20px; margin-bottom: 1px; }
+.ai-mark.official .ai-logo { width: auto; height: 22px; }
 .ai-mark.official .ai-logo img { height: 100%; width: auto; display: block; }
 .ai-logo img.oai-white { display: none; }
 @media (prefers-color-scheme: dark) {
