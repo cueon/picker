@@ -73,6 +73,23 @@ function SituationView() {
           </div>
         )}
 
+        {data.topic && data.items.some((i) => i.found && i.picks.length > 0) && (
+          <div className="consensus">
+            <div className="consensus-block">
+              <div className="consensus-title">카테고리별 AI 1위</div>
+              <ul>
+                {data.items
+                  .filter((i) => i.found && i.picks.length > 0)
+                  .map((i) => (
+                    <li key={i.label}>
+                      {i.label}: {i.picks[0].name}
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          </div>
+        )}
+
         {(data.unanimous.length > 0 || data.split.length > 0) && (
           <div className="consensus">
             {data.unanimous.length > 0 && (
@@ -172,11 +189,9 @@ function SituationView() {
         />
       )}
       {data.topic && (
-        <p className="hint">
-          &ldquo;{data.name}&rdquo;와 관련된 물건을 검색어로 즉석에서 골랐어요. 미리 정해 둔 상황이 아니라서 AI별 합의 정보는 없어요.
-        </p>
+        <p className="hint">&ldquo;{data.name}&rdquo;와 관련된 물건을 검색어로 즉석에서 골랐어요. 미리 정해 둔 상황이 아니라서 항목이 다를 수 있어요.</p>
       )}
-      {!data.agreementReady && !data.topic && (
+      {!data.agreementReady && (
         <p className="hint" role="status">
           AI별 추천 정보를 모으는 중이에요. 잠시 뒤에 새로고침하면 만장일치와 의견이 갈리는 브랜드가 나와요.
         </p>
