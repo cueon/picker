@@ -81,8 +81,8 @@ export function SearchBox({ onActive }: { onActive?: (active: boolean) => void }
               </Link>
             ))}
             {data.topic && (
-              <Link className="hit situation-hit" href={`/situation/?topic=${encodeURIComponent(data.topic.word)}`}>
-                <span className="hit-tag">주제 체크리스트</span>
+              <Link className="hit situation-hit" href={`/situation/?topic=${encodeURIComponent(data.query)}`}>
+                <span className="hit-tag">{data.topic.basis === "questions" ? "AI 질문에서 찾은 체크리스트" : "주제 체크리스트"}</span>
                 <strong>{data.topic.word} 준비물</strong>
                 <span className="hit-sub">{data.topic.items}가지를 한 장에 모아 보여 드려요: {data.topic.names.join(", ")}</span>
               </Link>

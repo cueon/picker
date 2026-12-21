@@ -93,6 +93,11 @@ func (d *Directory) Skipped() []string { return d.skipped }
 // Len is the number of searchable categories.
 func (d *Directory) Len() int { return len(d.cats) }
 
+// Categories returns the searchable categories, in the order of the list.
+func (d *Directory) Categories() []ranking.CategoryRef {
+	return append([]ranking.CategoryRef(nil), d.cats...)
+}
+
 // Get returns a category of the list, searchable or not.
 func (d *Directory) Get(key string) (ranking.CategoryRef, bool) {
 	c, ok := d.byKey[key]

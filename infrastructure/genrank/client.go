@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"picker/domain/ranking"
@@ -70,6 +71,39 @@ func ParseMatrix(body []byte) (ranking.Matrix, error) {
 		return ranking.Matrix{}, fmt.Errorf("genrank: parse matrix: %w", err)
 	}
 	return m, nil
+}
+
+// questionRows is how many questions of one category are asked for; a category has about a dozen.
+const questionRows = 50
+
+// Questions downloads the questions the AI services were asked about a category
+// (and its subcategories). One call.
+func (c *Client) Questions(ctx context.Context, key string) ([]string, error) {
+	u := fmt.Sprintf("%s/api/v2/categories/%s/questions?language=ko&limit=%d", c.BaseURL, url.PathEscape(key), questionRows)
+	body, err := c.get(ctx, u)
+	if err != nil {
+		return nil, err
+	}
+	return ParseQuestions(body)
+}
+
+// ParseQuestions reads the questions route's response: the text of each question.
+func ParseQuestions(body []byte) ([]string, error) {
+	var resp struct {
+		Questions []struct {
+			Text string `json:"text"`
+		} `json:"questions"`
+	}
+	if err := json.Unmarshal(body, &resp); err != nil {
+		return nil, fmt.Errorf("genrank: parse questions: %w", err)
+	}
+	out := make([]string, 0, len(resp.Questions))
+	for _, q := range resp.Questions {
+		if t := strings.TrimSpace(q.Text); t != "" {
+			out = append(out, t)
+		}
+	}
+	return out, nil
 }
 
 // CategoryList returns the raw response of the category list route: every

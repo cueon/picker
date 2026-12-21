@@ -130,6 +130,36 @@ func TestMatrixIsStoredPerSnapshotAndCategory(t *testing.T) {
 	}
 }
 
+func TestQuestionsAreKeptPerCategoryAndReplacedWhenSavedAgain(t *testing.T) {
+	s, ctx := open(t)
+
+	if got, err := s.AllQuestions(ctx); err != nil || len(got) != 0 {
+		t.Fatalf("nothing stored yet: %v err=%v", got, err)
+	}
+	if err := s.SaveQuestions(ctx, "products-baby-strollers", []string{"쌍둥이 유모차 추천해 줘", "신생아 카시트"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveQuestions(ctx, "products-pets-food", []string{"고양이 사료 추천"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveQuestions(ctx, "products-pets-food", []string{"고양이 사료 추천", "강아지 간식"}); err != nil {
+		t.Fatalf("saving again must replace, not fail: %v", err)
+	}
+	got, err := s.AllQuestions(ctx)
+	if err != nil || len(got) != 2 {
+		t.Fatalf("got %v err=%v", got, err)
+	}
+	if q := got["products-baby-strollers"].Questions; len(q) != 2 || q[1] != "신생아 카시트" {
+		t.Fatalf("strollers = %v", q)
+	}
+	if q := got["products-pets-food"].Questions; len(q) != 2 || q[1] != "강아지 간식" {
+		t.Fatalf("the second save must replace the first: %v", q)
+	}
+	if got["products-pets-food"].FetchedAt.IsZero() {
+		t.Fatal("the time of the download is kept, so a stale copy can be refreshed")
+	}
+}
+
 func TestMigrationsAreRepeatable(t *testing.T) {
 	url := testdb.New(t)
 	ctx := context.Background()

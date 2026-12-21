@@ -15,6 +15,8 @@ const (
 	MinTopicItems = 3
 	MaxTopicItems = 5
 	TopicID       = "topic"
+	// BasisQuestions marks a topic found through the questions GenRank asked the AI services.
+	BasisQuestions = "questions"
 )
 
 // stopWords are the words of a question that say nothing about the topic.
@@ -23,10 +25,11 @@ var stopWords = map[string]bool{
 	"추천": true, "준비": true, "준비물": true, "처음": true, "키우는데": true, "키우는": true, "키우기": true,
 	"키워요": true, "시작": true, "하는데": true, "할때": true, "알려줘": true, "찾아줘": true, "좀": true,
 	"사려면": true, "살때": true, "살": true, "뭐가": true, "있어요": true, "있을까": true,
+	"입문": true, "용품": true, "꾸미기": true, "좋은": true, "해줘": true, "추천해": true, "줘": true,
 }
 
 // endings that are cut off a word to get to the noun: "이사하는데" -> "이사".
-var endings = []string{"하는데", "하려면", "하는", "하기", "할때", "에서", "으로", "하고", "를", "을", "이", "가", "은", "는", "도", "로", "에"}
+var endings = []string{"꾸미기", "하는데", "하려면", "하는", "하기", "할때", "에서", "으로", "하고", "를", "을", "이", "가", "은", "는", "도", "로", "에"}
 
 // TopicWords lists the words of a query worth looking up as a topic, best first:
 // the words that are not filler, each with its endings cut off. Spaces and case
@@ -99,13 +102,14 @@ func TopicItems(cats []ranking.CategoryRef) []SituationItem {
 	return items
 }
 
-// NewTopic is the checklist for a topic word.
-func NewTopic(word string, items []SituationItem) Situation {
+// NewTopic is the checklist for a topic word; basis says how it was found, or is empty.
+func NewTopic(word, basis string, items []SituationItem) Situation {
 	return Situation{
 		ID:    TopicID,
 		Name:  word,
 		Desc:  word + "에 관련된 물건",
 		Items: items,
 		Topic: true,
+		Basis: basis,
 	}
 }

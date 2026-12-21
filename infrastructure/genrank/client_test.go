@@ -132,3 +132,28 @@ func TestMatrixAsksForTheKoreanIndexAndParses(t *testing.T) {
 		t.Fatal("broken JSON must be an error")
 	}
 }
+
+func TestQuestionsAsksForTheCategoryAndKeepsTheText(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer k" || r.URL.Path != "/api/v2/categories/products-baby-strollers/questions" || r.URL.Query().Get("language") != "ko" {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		w.Write([]byte(`{"meta":{},"category":{"key":"products-baby-strollers"},"total":3,"questions":[
+			{"slug":"a","text":"쌍둥이 유모차 추천해 줘","intent":"best"},
+			{"slug":"b","text":"  여행용으로 좋은 경량 유모차는?  ","intent":null},
+			{"slug":"c","text":"   "}]}`))
+	}))
+	defer srv.Close()
+
+	got, err := NewClient(srv.URL, "k").Questions(context.Background(), "products-baby-strollers")
+	if err != nil || len(got) != 2 || got[0] != "쌍둥이 유모차 추천해 줘" || got[1] != "여행용으로 좋은 경량 유모차는?" {
+		t.Fatalf("got %q err=%v; the text is trimmed and an empty one is dropped", got, err)
+	}
+}
+
+func TestParseQuestionsRejectsBrokenJSON(t *testing.T) {
+	if _, err := ParseQuestions([]byte("{")); err == nil {
+		t.Fatal("broken JSON must be an error")
+	}
+}
