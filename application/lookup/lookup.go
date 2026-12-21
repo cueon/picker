@@ -22,6 +22,7 @@ import (
 	"picker/domain/index"
 	"picker/domain/match"
 	"picker/domain/ranking"
+	"picker/domain/situation"
 )
 
 var (
@@ -56,6 +57,7 @@ type Reloader interface {
 const (
 	searchCategories = 5
 	searchBrands     = 5
+	searchSituations = 2
 	pageSize         = 20
 	maxCachedQueries = 500
 )
@@ -67,6 +69,8 @@ type Service struct {
 	Reloader Reloader
 	Budget   *Budget
 	Log      *slog.Logger
+	// Situations are the checklists a search can also lead to ("자취 시작").
+	Situations []situation.Situation
 
 	// WarmGap is the pause between two calls of a background warm, and
 	// WarmRetry the wait before trying again what the source refused.
@@ -94,13 +98,32 @@ type CategoryHit struct {
 }
 
 type SearchResult struct {
-	Week       string        `json:"week"`
-	Query      string        `json:"query"`
-	Categories []CategoryHit `json:"categories"`
-	Brands     []match.Brand `json:"brands"`
+	Week  string `json:"week"`
+	Query string `json:"query"`
+	// Situations are the checklists the words mean, so a search finds "자취 시작"
+	// as well as single things.
+	Situations []SituationHit `json:"situations"`
+	Categories []CategoryHit  `json:"categories"`
+	Brands     []match.Brand  `json:"brands"`
 	// Limited is set when nothing local fitted and the question search could
 	// not be used (budget used up or the source failed).
 	Limited bool `json:"limited,omitempty"`
+}
+
+// SituationHit is a checklist a search leads to.
+type SituationHit struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Desc  string `json:"desc"`
+	Items int    `json:"items"`
+}
+
+func situationHits(list []situation.Situation) []SituationHit {
+	out := make([]SituationHit, 0, len(list))
+	for _, s := range list {
+		out = append(out, SituationHit{ID: s.ID, Name: s.Name, Desc: s.Desc, Items: len(s.Items)})
+	}
+	return out
 }
 
 // Page is the ranking of one category.
@@ -136,7 +159,7 @@ func (s *Service) Search(ctx context.Context, query string) (SearchResult, error
 	if st == nil {
 		return SearchResult{}, ErrNotReady
 	}
-	res := SearchResult{Week: st.Week, Query: query, Categories: []CategoryHit{}, Brands: []match.Brand{}}
+	res := SearchResult{Week: st.Week, Query: query, Situations: situationHits(situation.Find(s.Situations, query, searchSituations)), Categories: []CategoryHit{}, Brands: []match.Brand{}}
 
 	for _, h := range st.Directory.Search(query, searchCategories) {
 		res.Categories = append(res.Categories, hit(h.Category, h.Via))
@@ -145,7 +168,7 @@ func (s *Service) Search(ctx context.Context, query string) (SearchResult, error
 		res.Brands = b
 	}
 
-	if len(res.Categories) == 0 && len(res.Brands) == 0 && len([]rune(match.Key(query))) >= 2 {
+	if len(res.Situations) == 0 && len(res.Categories) == 0 && len(res.Brands) == 0 && len([]rune(match.Key(query))) >= 2 {
 		cats, ok := s.askWhatItMeans(ctx, st.Week, query)
 		res.Limited = !ok
 		for _, c := range cats {

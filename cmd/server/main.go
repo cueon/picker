@@ -105,6 +105,7 @@ func run(log *slog.Logger) error {
 		Store: st, States: holder, Reloader: refresher, Log: log,
 		Budget:  lookup.NewBudget(0, time.Now), // no key, nothing to spend
 		WarmGap: 3 * time.Second, WarmRetry: 30 * time.Second,
+		Situations: situations,
 	}
 	if cfg.APIKey == "" {
 		log.Warn("GENRANK_API_KEY not set: serving stored data only")

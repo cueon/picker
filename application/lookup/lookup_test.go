@@ -14,6 +14,7 @@ import (
 	"picker/application/snapshot"
 	"picker/domain/directory"
 	"picker/domain/ranking"
+	"picker/domain/situation"
 )
 
 const week = "2026-12-20"
@@ -161,6 +162,10 @@ func newService(t *testing.T, src *fakeSource, budget int) (*Service, *holder, *
 	svc := &Service{
 		Source: src, Store: store, States: h, Reloader: &reloader{h: h, store: store, cats: collected},
 		Budget: NewBudget(budget, time.Now), Log: quiet, WarmRetry: 20 * time.Millisecond,
+		Situations: []situation.Situation{
+			{ID: "living-alone", Name: "자취 시작", Desc: "처음 혼자 살 때 챙길 것", Keywords: []string{"자취", "원룸"},
+				Items: []situation.SituationItem{{Label: "청소기", Category: "vacuums"}, {Label: "대형 가전", Category: "major"}}},
+		},
 	}
 	return svc, h, store
 }
@@ -188,6 +193,35 @@ func TestSearchByTermNeedsNoAPICall(t *testing.T) {
 	res, _ := svc.Search(context.Background(), "냉장고")
 	if len(res.Categories) != 1 || res.Categories[0].Key != "major" || res.Categories[0].Via != "term" || src.questions.Load() != 0 {
 		t.Fatalf("res=%+v calls=%d", res, src.questions.Load())
+	}
+}
+
+func TestSearchFindsASituationNextToCategories(t *testing.T) {
+	src := &fakeSource{}
+	svc, _, _ := newService(t, src, 10)
+
+	res, _ := svc.Search(context.Background(), "자취")
+	if len(res.Situations) != 1 || res.Situations[0].ID != "living-alone" || res.Situations[0].Items != 2 {
+		t.Fatalf("situations = %+v", res.Situations)
+	}
+	if src.questions.Load() != 0 {
+		t.Fatalf("a situation search must not spend a call, got %d", src.questions.Load())
+	}
+
+	// A word that is a category and means no situation leaves the situations empty, not missing.
+	res, _ = svc.Search(context.Background(), "냉장고")
+	if res.Situations == nil || len(res.Situations) != 0 || len(res.Categories) != 1 {
+		t.Fatalf("res = %+v", res)
+	}
+}
+
+func TestSearchDoesNotAskTheAPIWhenTheWordLedToASituation(t *testing.T) {
+	src := &fakeSource{}
+	svc, _, _ := newService(t, src, 10)
+	// Nothing local fits "원룸" except the situation; asking the API would spend a call for nothing.
+	res, _ := svc.Search(context.Background(), "원룸")
+	if len(res.Situations) != 1 || src.questions.Load() != 0 {
+		t.Fatalf("situations=%+v calls=%d", res.Situations, src.questions.Load())
 	}
 }
 

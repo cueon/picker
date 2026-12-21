@@ -9,6 +9,7 @@ import (
 	"picker/domain/directory"
 	"picker/domain/match"
 	"picker/domain/ranking"
+	"picker/domain/situation"
 )
 
 func write(t *testing.T, content string) string {
@@ -126,6 +127,32 @@ func TestShippedTermsReachThePetCategories(t *testing.T) {
 		hits := d.Search(query, 3)
 		if len(hits) == 0 || hits[0].Category.Key != want || hits[0].Via != directory.ViaTerm {
 			t.Errorf("%q = %+v, want first hit %s via a term", query, hits, want)
+		}
+	}
+}
+
+// The words people type for the three situations reach them.
+func TestShippedSituationKeywordsFindTheSituations(t *testing.T) {
+	list, err := LoadSituations("../../data/situations.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for query, want := range map[string]string{
+		"자취":    "living-alone",
+		"원룸":    "living-alone",
+		"입학 준비": "school-start",
+		"새학기":   "school-start",
+		"캠핑":    "camping-start",
+		"캠린이":   "camping-start",
+	} {
+		got := situation.Find(list, query, 3)
+		if len(got) == 0 || got[0].ID != want {
+			t.Errorf("%q found %v, want %s first", query, got, want)
+		}
+	}
+	for _, q := range []string{"강아지 간식", "냉장고", "삼성전자"} {
+		if got := situation.Find(list, q, 3); len(got) != 0 {
+			t.Errorf("%q must not find a situation, got %v", q, got)
 		}
 	}
 }

@@ -99,8 +99,10 @@ h2 { letter-spacing: -.02em; }
 }
 .searchbox::placeholder { color: #9a9486; }
 .searchbox:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px rgba(23, 96, 74, .15), var(--shadow); }
-.suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
-.suggest .hint { margin-right: 2px; }
+.suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 6px; margin-top: 14px; }
+/* 안내 글은 위 줄에 따로 두어서, 예시가 넓은 화면에서는 한 줄에 들어가게 한다 */
+.suggest .hint { flex-basis: 100%; margin-bottom: -2px; }
+.suggest .chip { white-space: nowrap; padding: 0 11px; }
 .hit {
   display: block; margin-top: 12px; padding: 16px 18px; color: var(--ink); text-decoration: none;
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
@@ -108,6 +110,8 @@ h2 { letter-spacing: -.02em; }
 }
 .hit:hover, .hit:focus-visible { border-color: var(--accent); transform: translateY(-1px); }
 .hit strong { font-size: 1.08rem; letter-spacing: -.01em; }
+.hit-tag { display: block; width: fit-content; margin-bottom: 6px; padding: 2px 8px; border-radius: 999px; font-size: .72rem; font-weight: 800; background: var(--tint); color: var(--accent-strong); }
+.hit.situation-hit { border-color: var(--accent); }
 .hit-sub { display: block; color: var(--muted); font-size: .85rem; margin: 2px 0 10px; }
 .leaders { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: .92rem; }
 .leaders li { padding: 3px 11px 3px 8px; background: var(--tint); border-radius: 999px; }

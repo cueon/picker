@@ -70,6 +70,15 @@ export function SearchBox({ onActive }: { onActive?: (active: boolean) => void }
         {q && !error && (!data || typing) && <Loading label="찾는 중" />}
         {q && !error && data && !typing && (
           <>
+            {(data.situations ?? []).map((sit) => (
+              <Link key={sit.id} className="hit situation-hit" href={`/situation/?id=${encodeURIComponent(sit.id)}`}>
+                <span className="hit-tag">상황 체크리스트</span>
+                <strong>{sit.name} 준비물</strong>
+                <span className="hit-sub">
+                  {sit.desc}, {sit.items}가지를 AI 추천으로 한 번에 보여 드려요
+                </span>
+              </Link>
+            ))}
             {data.categories.map((c) => (
               <Link key={c.key} className="hit" href={`/category/?key=${encodeURIComponent(c.key)}`}>
                 <strong>{c.name}</strong>
@@ -98,7 +107,7 @@ export function SearchBox({ onActive }: { onActive?: (active: boolean) => void }
                 ))}
               </div>
             )}
-            {data.categories.length === 0 && data.brands.length === 0 && (
+            {(data.situations ?? []).length === 0 && data.categories.length === 0 && data.brands.length === 0 && (
               <div className="empty" role="status">
                 <EmptyArt className="empty-art" />
                 <p className="hint">

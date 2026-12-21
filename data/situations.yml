@@ -1,10 +1,12 @@
 # 상황별 준비물. category 는 GenRank 카테고리 slug 다(2026-12-21 에 /api/v2/categories 로 확인).
 # GenRank 카테고리는 "냉장고"처럼 낱개 품목이 아니라 "대형 가전"처럼 묶음이라, label 에 묶음 안의 대표 품목을 적는다.
 # service: true 는 쇼핑몰에서 사지 않는 항목(구독, 앱)이라 구매 링크를 달지 않는다.
+# keywords 는 검색창에서 이 상황을 찾게 하는 다른 말이다(이름과 그 일부는 따로 적지 않아도 된다).
 # 이 파일의 category 만 수집하므로 하나를 늘릴 때마다 주 1회 호출이 하나 는다(일반 키 하루 100회 한도).
 - id: living-alone
   name: 자취 시작
   desc: 처음 혼자 살 때 챙길 것
+  keywords: [자취, 자취생, 원룸, 독립, 혼자 살기]
   items:
     - label: 대형 가전(냉장고, 세탁기)
       category: products-home-appliances-major
@@ -32,6 +34,7 @@
 - id: school-start
   name: 입학 준비
   desc: 새 학기를 시작할 때 챙길 것
+  keywords: [입학, 신학기, 새학기, 개학, 대학생, 신입생]
   items:
     - label: 노트북
       category: products-electronics-computers
@@ -48,6 +51,7 @@
 - id: camping-start
   name: 캠핑 입문
   desc: 캠핑을 처음 시작할 때 챙길 것
+  keywords: [캠핑, 캠린이, 캠핑 장비, 캠핑 시작]
   items:
     - label: 캠핑 장비
       category: products-sports-camping
