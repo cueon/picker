@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agreementLevel, agreementText, dots } from "./agreement";
+import { agreementLevel, agreementText, dots, highlightText, ratio } from "./agreement";
 
 const ais = [
   { modelId: "openai/gpt", label: "ChatGPT" },
@@ -39,5 +39,18 @@ describe("dots", () => {
   it("셀이 모자라도 깨지지 않고 추천하지 않은 것으로 본다", () => {
     const d = dots(ais, { count: 0, total: 2, cells: [] });
     expect(d.every((x) => !x.on)).toBe(true);
+  });
+});
+
+describe("ratio", () => {
+  it("몇 곳 중 몇 곳을 짧게 적는다", () => {
+    expect(ratio({ count: 5, total: 6, cells: [] })).toBe("5/6");
+  });
+});
+
+describe("highlightText", () => {
+  it("만장일치와 일부만 추천한 경우를 다르게 적는다", () => {
+    expect(highlightText({ item: "청소기", name: "로보락", count: 6, total: 6 })).toBe("청소기: 로보락, AI 6곳 모두 추천");
+    expect(highlightText({ item: "가구", name: "한샘", count: 2, total: 6 })).toBe("가구: 한샘, AI 6곳 중 2곳만 추천");
   });
 });

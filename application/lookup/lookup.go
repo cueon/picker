@@ -13,6 +13,7 @@ import (
 	"errors"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/sync/singleflight"
@@ -67,6 +68,11 @@ type Service struct {
 	Budget   *Budget
 	Log      *slog.Logger
 
+	// WarmGap is the pause between two calls of a background warm, and
+	// WarmRetry the wait before trying again what the source refused.
+	WarmGap, WarmRetry time.Duration
+
+	warming atomic.Bool
 	flight  singleflight.Group
 	mu      sync.Mutex
 	queries map[string][]ranking.CategoryRef // week|query -> what the API answered
@@ -275,40 +281,62 @@ func (s *Service) StoredMatrices(ctx context.Context, keys []string) map[string]
 	return out
 }
 
-const (
-	warmWorkers = 3
-	warmTimeout = 3 * time.Minute
-)
+const warmTimeout = 5 * time.Minute
 
 // Warm fetches, in the background, the matrices of these categories that are
-// not stored yet, a few at a time, within the call budget. It returns at once
-// and may be called as often as wanted: a category that is already stored or is
-// being fetched costs nothing.
+// not stored yet. It goes one at a time with WarmGap between calls, because the
+// key allows only so many calls a minute and the weekly collection and the
+// visitors need the same allowance; a category the source refused for the
+// minute is tried once more after WarmRetry. It returns at once, and a second
+// call while one is running does nothing, since the running one will find what
+// the second wanted on its next round (the server warms every hour).
 func (s *Service) Warm(keys []string) {
+	if !s.warming.CompareAndSwap(false, true) {
+		return
+	}
 	go func() {
+		defer s.warming.Store(false)
 		ctx, cancel := context.WithTimeout(context.Background(), warmTimeout)
 		defer cancel()
-		st := s.States.Current()
-		if st == nil {
-			return
-		}
-		jobs := make(chan string)
-		var wg sync.WaitGroup
-		for i := 0; i < warmWorkers; i++ {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				for key := range jobs {
-					s.matrix(ctx, st, key)
+		missing := keys
+		for pass := 0; pass < 2 && len(missing) > 0; pass++ {
+			if pass > 0 && !pause(ctx, s.WarmRetry) {
+				return
+			}
+			st := s.States.Current()
+			if st == nil {
+				return
+			}
+			var failed []string
+			for _, key := range missing {
+				if _, stored := s.storedMatrix(ctx, st, key); stored {
+					continue
 				}
-			}()
+				if _, ok := s.matrix(ctx, st, key); !ok {
+					failed = append(failed, key)
+				}
+				if !pause(ctx, s.WarmGap) {
+					return
+				}
+			}
+			missing = failed
 		}
-		for _, key := range keys {
-			jobs <- key
-		}
-		close(jobs)
-		wg.Wait()
 	}()
+}
+
+// pause waits d, or less if ctx ends first, and reports whether ctx is still alive.
+func pause(ctx context.Context, d time.Duration) bool {
+	if d <= 0 {
+		return ctx.Err() == nil
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-t.C:
+		return true
+	}
 }
 
 func parseMatrix(raw []byte) (ranking.Matrix, error) {
