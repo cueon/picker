@@ -242,3 +242,12 @@ footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line);
 .errorbox { text-align: center; }
 .errorbox .actions { justify-content: center; }
 .errorbox .empty-art { margin: 0 auto 6px; display: block; }
+
+/* AI 서비스별 추천 차이: 점은 서비스, 켜진 점은 추천했다는 뜻. 색만으로 구분하지 않도록 글자도 함께 쓴다. */
+.pickblock { padding-bottom: 6px; }
+.agree { display: flex; align-items: center; gap: 8px; margin: 0 0 4px 32px; font-family: var(--sans); font-size: .78rem; color: var(--muted); }
+.agree-dots { display: inline-flex; gap: 4px; }
+.agree-dots i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #b9b3a2; background: transparent; }
+.agree-dots i.on { background: var(--accent); border-color: var(--accent); }
+.agree.all .agree-text { color: var(--accent); font-weight: 700; }
+.agree.some .agree-text { color: var(--muted); }

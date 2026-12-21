@@ -1,0 +1,28 @@
+import type { AI, Agreement } from "./api";
+
+/** "AI 6곳 중 5곳이 추천" */
+export function agreementText(a: Agreement): string {
+  return `AI ${a.total}곳 중 ${a.count}곳이 추천`;
+}
+
+/** How agreed a brand is, for the colour of its badge: everyone, most, or only some. */
+export function agreementLevel(a: Agreement): "all" | "most" | "some" {
+  if (a.total > 0 && a.count === a.total) return "all";
+  return a.count * 2 > a.total ? "most" : "some";
+}
+
+export type Dot = { label: string; on: boolean; detail: string };
+
+/** One dot per AI service, in the order the page lists them, with the numbers behind it for a tooltip. */
+export function dots(ais: AI[], a: Agreement): Dot[] {
+  return ais.map((ai, i) => {
+    const cell = a.cells[i];
+    const mentions = cell?.mentions ?? 0;
+    const trials = cell?.trials ?? 0;
+    return {
+      label: ai.label,
+      on: mentions > 0,
+      detail: mentions > 0 ? `${ai.label}: 답변 ${trials}개 중 ${mentions}개에서 추천` : `${ai.label}: 추천하지 않았어요`,
+    };
+  });
+}

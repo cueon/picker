@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useRef } from "react";
 import { Footer } from "@/components/Footer";
 import { ErrorBox, Loading } from "@/components/StateViews";
+import { AgreementBadge } from "@/components/AgreementBadge";
 import { RankNo } from "@/components/RankNo";
 import { TrendMark } from "@/components/TrendMark";
 import { forgetCategory, getCategory } from "@/lib/api";
@@ -45,20 +46,26 @@ function CategoryView() {
         <hr className="rule" />
 
         {data.complete ? (
-          data.picks.map((p) => (
-            <div className="row pick" key={p.brandId}>
-              <span>
-                <RankNo rank={p.rank} />
-                <Link href={`/brand/?id=${encodeURIComponent(p.brandId)}`}>{p.name}</Link>{" "}
-                <TrendMark trend={p.trend} rank={p.rank} prevRank={p.prevRank} />
-              </span>
-              {shop && (
-                <a className="shop" href={shopHref(p.name, data.name)} target="_blank" rel="noopener noreferrer">
-                  사러 가기 ↗
-                </a>
-              )}
-            </div>
-          ))
+          data.picks.map((p) => {
+            const agreement = data.agreement?.[p.brandId];
+            return (
+              <div className="pickblock" key={p.brandId}>
+                <div className="row pick">
+                  <span>
+                    <RankNo rank={p.rank} />
+                    <Link href={`/brand/?id=${encodeURIComponent(p.brandId)}`}>{p.name}</Link>{" "}
+                    <TrendMark trend={p.trend} rank={p.rank} prevRank={p.prevRank} />
+                  </span>
+                  {shop && (
+                    <a className="shop" href={shopHref(p.name, data.name)} target="_blank" rel="noopener noreferrer">
+                      사러 가기 ↗
+                    </a>
+                  )}
+                </div>
+                {agreement && data.ais && <AgreementBadge ais={data.ais} agreement={agreement} />}
+              </div>
+            );
+          })
         ) : (
           <>
             {data.leaders.map((l) => (
@@ -101,6 +108,12 @@ function CategoryView() {
           다시 검색하기
         </Link>
       </div>
+      {data.ais && data.ais.length > 0 && (
+        <p className="hint">
+          점은 AI 서비스예요. 켜진 점은 그 서비스가 이 브랜드를 추천했다는 뜻이고, 점에 대면 횟수가 나와요(
+          {data.ais.map((a) => a.label).join(", ")}).
+        </p>
+      )}
       <p className="hint">
         {data.complete ? `상위 ${data.picks.length}개만 보여 드려요. ` : ""}
         {data.prevWeek ? `▲▼는 ${data.prevWeek} 대비 순위 변화예요. ` : ""}
