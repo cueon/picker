@@ -46,7 +46,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <path d="M18 12h28v40l-4-3-5 3-5-3-5 3-5-3-4 3z" fill="#fffdf8" />
               <path d="M24 22h16M24 30h16M24 38h10" stroke="#17604a" strokeWidth="3" strokeLinecap="round" />
             </svg>
-            피커
+            Picker
           </a>
           <ThemeToggle />
         </header>
