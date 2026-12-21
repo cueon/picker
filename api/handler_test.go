@@ -13,6 +13,7 @@ import (
 
 	"picker/application/lookup"
 	"picker/application/snapshot"
+	"picker/domain/index"
 	"picker/domain/match"
 	"picker/domain/ranking"
 	"picker/domain/receipt"
@@ -237,12 +238,14 @@ func (f *fakeLookup) StoredMatrices(_ context.Context, keys []string) map[string
 	return out
 }
 
-func (f *fakeLookup) Topic(_ context.Context, q string) (situation.Result, error) {
+func (f *fakeLookup) Topic(_ context.Context, q string) (situation.Situation, situation.Result, error) {
 	f.query = q
 	if f.err != nil {
-		return situation.Result{}, f.err
+		return situation.Situation{}, situation.Result{}, f.err
 	}
-	return situation.Result{ID: "topic", Name: q, Topic: true, Items: []situation.Item{{Label: "사료", Found: true}}, Found: 1}, nil
+	sit := situation.NewTopic(q, []situation.SituationItem{{Label: "사료", Category: "products-pets-food"}})
+	picks := []index.Pick{{BrandID: "royal", Name: "로얄캐닌", Rank: 1}}
+	return sit, situation.Result{ID: "topic", Name: q, Topic: true, Items: []situation.Item{{Label: "사료", Found: true, Picks: picks}}, Found: 1}, nil
 }
 
 func (f *fakeLookup) Warm(keys []string) { f.warmed = append(f.warmed, keys...) }
@@ -388,5 +391,36 @@ func TestTopicIsRateLimitedLikeSearch(t *testing.T) {
 	}
 	if rec, _ := do(t, h, "GET", "/api/topics?q=aa", ""); rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("second topic = %d, want 429", rec.Code)
+	}
+}
+
+func TestTopicCarriesAgreementOnceTheMatricesAreStored(t *testing.T) {
+	m := ranking.Matrix{Surfaces: []ranking.Surface{
+		{ModelID: "openai/x", Role: "scored"}, {ModelID: "anthropic/y", Role: "scored"},
+	}, Rows: []ranking.MatrixRow{{Name: "로얄캐닌", Cells: []ranking.Cell{
+		{ModelID: "openai/x", Trials: 32, Mentions: 5}, {ModelID: "anthropic/y", Trials: 32, Mentions: 4},
+	}}}}
+	f := &fakeLookup{matrices: map[string]ranking.Matrix{"products-pets-food": m}}
+	rec, out := do(t, serverWith(f, nil), "GET", "/api/topics?q="+url.QueryEscape("고양이"), "")
+	if rec.Code != 200 || out["topic"] != true || out["agreementReady"] != true {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body)
+	}
+	if u, _ := out["unanimous"].([]any); len(u) != 1 {
+		t.Fatalf("unanimous = %v, want the one brand both AI services recommend", out["unanimous"])
+	}
+	if len(f.warmed) != 0 || !strings.Contains(rec.Header().Get("Cache-Control"), "max-age=300") {
+		t.Fatalf("everything was stored, so nothing is warmed and the answer is kept: warmed=%v cc=%q", f.warmed, rec.Header().Get("Cache-Control"))
+	}
+}
+
+func TestTopicWarmsMissingMatricesAndIsKeptBrieflyUntilThen(t *testing.T) {
+	f := &fakeLookup{}
+	rec, out := do(t, serverWith(f, nil), "GET", "/api/topics?q="+url.QueryEscape("고양이"), "")
+	if len(f.warmed) != 1 || f.warmed[0] != "products-pets-food" {
+		t.Fatalf("warmed = %v", f.warmed)
+	}
+	cc := rec.Header().Get("Cache-Control")
+	if !strings.Contains(cc, "max-age=30") || strings.Contains(cc, "max-age=300") || out["agreementReady"] != false {
+		t.Fatalf("cc=%q body=%s", cc, rec.Body)
 	}
 }

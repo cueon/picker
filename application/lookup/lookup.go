@@ -255,16 +255,17 @@ func (s *Service) topicFor(ctx context.Context, st *snapshot.State, query string
 // Topic makes the checklist for a searched word on the spot. Each category's
 // ranking comes from the snapshot, or is fetched once (within the budget) like
 // a category page, so a topic costs at most a few calls the first time and none
-// for the rest of the week. The AI-service agreement is left out: it would
-// double the calls.
-func (s *Service) Topic(ctx context.Context, query string) (situation.Result, error) {
+// for the rest of the week. It returns the situation it made along with the
+// result, so the caller can add the AI services' agreement the same way it does
+// for a written situation.
+func (s *Service) Topic(ctx context.Context, query string) (situation.Situation, situation.Result, error) {
 	st := s.States.Current()
 	if st == nil {
-		return situation.Result{}, ErrNotReady
+		return situation.Situation{}, situation.Result{}, ErrNotReady
 	}
 	word, items := s.topicFor(ctx, st, query, nil, true)
 	if items == nil {
-		return situation.Result{}, ErrNotFound
+		return situation.Situation{}, situation.Result{}, ErrNotFound
 	}
 	for _, it := range items {
 		if _, stored := st.Index.Top(it.Category, 1); !stored && s.fetch(ctx, st, it.Category) {
@@ -273,7 +274,8 @@ func (s *Service) Topic(ctx context.Context, query string) (situation.Result, er
 			}
 		}
 	}
-	return situation.Build(situation.NewTopic(word, items), st.Index), nil
+	sit := situation.NewTopic(word, items)
+	return sit, situation.Build(sit, st.Index), nil
 }
 
 func hit(c ranking.CategoryRef, via string) CategoryHit {

@@ -567,7 +567,7 @@ func TestSearchOffersNoTopicWhenASituationFitsOrTooFewCategoriesDo(t *testing.T)
 func TestTopicFetchesTheMissingRankingsOnceAndThenServesThemFree(t *testing.T) {
 	src := &fakeSource{}
 	svc, _ := newTopicService(t, src)
-	res, err := svc.Topic(context.Background(), "반려동물")
+	_, res, err := svc.Topic(context.Background(), "반려동물")
 	if err != nil || !res.Topic || res.Name != "반려동물" || len(res.Items) < situation.MinTopicItems {
 		t.Fatalf("res=%+v err=%v", res, err)
 	}
@@ -578,14 +578,14 @@ func TestTopicFetchesTheMissingRankingsOnceAndThenServesThemFree(t *testing.T) {
 	if int(first) != len(res.Items) {
 		t.Fatalf("%d fetches for %d items", first, len(res.Items))
 	}
-	if _, err := svc.Topic(context.Background(), "반려동물"); err != nil || src.rankings.Load() != first {
+	if _, _, err := svc.Topic(context.Background(), "반려동물"); err != nil || src.rankings.Load() != first {
 		t.Fatalf("the second time must cost nothing, fetches %d -> %d (%v)", first, src.rankings.Load(), err)
 	}
 }
 
 func TestTopicWithoutEnoughCategoriesIsNotFound(t *testing.T) {
 	svc, _ := newTopicService(t, &fakeSource{})
-	if _, err := svc.Topic(context.Background(), "고양이"); !errors.Is(err, ErrNotFound) {
+	if _, _, err := svc.Topic(context.Background(), "고양이"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("err = %v, want ErrNotFound", err)
 	}
 }
@@ -595,7 +595,7 @@ func TestTopicStopsFetchingWhenTheBudgetIsGone(t *testing.T) {
 	svc, h := newTopicService(t, src)
 	svc.Budget = NewBudget(1, time.Now) // one call left
 	_ = h
-	res, err := svc.Topic(context.Background(), "반려동물")
+	_, res, err := svc.Topic(context.Background(), "반려동물")
 	if err != nil || res.Found != 1 || int(src.rankings.Load()) != 1 {
 		t.Fatalf("res.Found=%d fetches=%d err=%v; the list must still show, with what could be fetched", res.Found, src.rankings.Load(), err)
 	}
