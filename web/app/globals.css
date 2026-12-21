@@ -166,6 +166,8 @@ textarea {
 .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; margin-top: 4px; }
 .bar > span { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
 .item { padding: 8px 0 6px; }
+/* 카테고리 묶음 사이에는 영수증의 점선 구분선을 둔다 */
+.item + .item { margin-top: 14px; padding-top: 18px; border-top: 1px dashed var(--rule); }
 .item-title { font-weight: 800; margin-bottom: 2px; }
 .pick { align-items: center; }
 .shop {
