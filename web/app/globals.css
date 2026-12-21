@@ -1,14 +1,12 @@
-/* 픽리스트 화면 스타일. 색과 간격은 :root 의 값만 쓰고, 영수증(.paper)은 이미지로 저장되므로
-   외부 글꼴이나 이미지에 기대지 않는다. */
+/* 픽리스트 화면 스타일. 색과 간격은 :root 의 값만 쓴다. 영수증(.paper)도 화면 테마를 따르고,
+   이미지로 저장될 때는 보이는 색 그대로 저장되므로 외부 글꼴이나 이미지에 기대지 않는다. */
 :root { color-scheme: light dark; }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 
-/* 색 값. light-dark(밝은 값, 어두운 값)에서 어느 쪽을 쓸지는 그 요소의 color-scheme 이 정한다.
-   기본은 기기 설정을 따르고, 헤더 버튼으로 고르면 data-theme 이 덮어쓴다.
-   .paper 에도 같은 블록을 선언하는 이유: 영수증은 이미지로 저장되므로 어두운 화면에서도
-   밝아야 하고, 상속받은 값 대신 종이 안에서 다시 풀어야 확실히 밝은 쪽이 쓰인다. */
-:root, .paper {
+/* 색 값. light-dark(밝은 값, 어두운 값)에서 어느 쪽을 쓸지는 color-scheme 이 정한다.
+   기본은 기기 설정을 따르고, 헤더 버튼으로 고르면 data-theme 이 덮어쓴다. */
+:root {
   --bg: light-dark(#f5f2ea, #15140f);
   --glow: light-dark(#e4efe8, #1d2c25);
   --surface: light-dark(#ffffff, #1f1d17);
@@ -16,7 +14,8 @@
   --ink: light-dark(#1b1913, #efece3);
   --muted: light-dark(#6b665a, #a8a293);
   --line: light-dark(#e6e1d3, #37342a);
-  --paper: #fffdf8; /* 영수증 종이: 이미지로 저장되므로 다크 모드에서도 밝다 */
+  --paper: light-dark(#fffdf8, #26241c); /* 영수증 종이 */
+  --rule: light-dark(#a39d8c, #6b665a);
   --accent: light-dark(#17604a, #5cc2a0);
   --accent-strong: light-dark(#0f4a39, #86d8bc);
   --on-accent: light-dark(#ffffff, #0a2a20);
@@ -139,8 +138,7 @@ textarea {
 /* 영수증: 이미지로 저장되는 부분이라 가장자리를 배경 그래디언트로만 그린다 */
 .paper {
   position: relative; margin-bottom: 28px; padding: 26px 22px 28px; background: var(--paper);
-  /* 어두운 화면에서도 종이는 밝게 둔다. color-scheme 을 바꾸면 이 안의 light-dark() 값이 밝은 쪽으로 풀린다. */
-  color-scheme: light; color: var(--ink);
+  color: var(--ink);
   font-family: var(--mono); font-size: .95rem; font-variant-numeric: tabular-nums; border-radius: 6px 6px 0 0; box-shadow: var(--shadow);
 }
 .paper::after {
@@ -151,14 +149,14 @@ textarea {
 }
 .paper h2 { margin: 0 0 4px; text-align: center; font-size: 1.15rem; letter-spacing: -.01em; }
 .paper .sub { text-align: center; color: var(--muted); margin-bottom: 14px; font-size: .88rem; }
-.rule { border: 0; border-top: 1px dashed #a39d8c; margin: 14px 0; }
+.rule { border: 0; border-top: 1px dashed var(--rule); margin: 14px 0; }
 .row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 0; overflow-wrap: anywhere; }
 .row a { color: inherit; font-weight: 700; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .row .rank { white-space: nowrap; }
 .row .note, .note { color: var(--muted); font-size: .85rem; display: block; }
 .total { font-weight: 700; }
 .source { text-align: center; color: var(--muted); font-size: .82rem; margin-top: 16px; letter-spacing: .02em; }
-.bar { height: 8px; background: #ece7d8; border-radius: 4px; overflow: hidden; margin-top: 4px; }
+.bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; margin-top: 4px; }
 .bar > span { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
 .item { padding: 8px 0 6px; }
 .item-title { font-weight: 800; margin-bottom: 2px; }
@@ -261,6 +259,6 @@ footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line);
 .consensus-block.unanimous .consensus-title { color: var(--accent-strong); }
 .consensus-block.split .consensus-title { color: var(--new-fg); }
 .consensus-block ul { margin: 0; padding: 0; list-style: none; font-size: .88rem; line-height: 1.55; }
-.consensus-block li { color: #1b1913; }
+.consensus-block li { color: var(--ink); }
 .agree.compact { margin-left: 32px; margin-bottom: 2px; }
 .agree.compact .agree-dots i { width: 8px; height: 8px; }

@@ -1,6 +1,5 @@
 "use client";
 
-import { toPng } from "html-to-image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useRef } from "react";
@@ -14,6 +13,7 @@ import { highlightText } from "@/lib/agreement";
 import { favoriteText } from "@/lib/favorite";
 import { shopHref } from "@/lib/shop";
 import { useLoad } from "@/lib/useLoad";
+import { saveReceiptImage } from "@/lib/saveImage";
 
 function SituationView() {
   const id = useSearchParams().get("id") ?? "";
@@ -21,17 +21,7 @@ function SituationView() {
   const { data, error, retryable, retry } = useLoad(() => getSituation(id), id);
 
   async function save() {
-    if (!paper.current) return;
-    const url = await toPng(paper.current, {
-      pixelRatio: 2,
-      backgroundColor: "#fffdf8",
-      // 구매 링크는 화면용이라 저장 이미지에서는 뺀다.
-      filter: (node) => !(node instanceof HTMLElement && node.classList.contains("shop")),
-    });
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `picklist-${id}.png`;
-    a.click();
+    if (paper.current) await saveReceiptImage(paper.current, `picklist-${id}.png`);
   }
 
   if (!id) return <ErrorBox message="상황을 찾지 못했어요." />;

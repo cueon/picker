@@ -1,15 +1,16 @@
 /**
  * Hand-drawn illustrations, as inline SVG so they follow the light and dark
  * colours through CSS variables and cost no extra request. The receipt paper
- * and the 1st, 2nd and 3rd place tints are fixed on purpose: they are the same
- * in both themes, like the real receipt on the pages.
+ * and its ink follow the theme like the real receipts on the pages; only the
+ * 1st, 2nd and 3rd place tints and the numbers on them are fixed.
  */
 
-const PAPER = "#fffdf8";
+const PAPER = "var(--paper)";
 const GOLD = "#f6dd8a";
 const SILVER = "#dfe3e8";
 const BRONZE = "#ecc9a6";
-const INK = "#1b1913";
+const INK = "var(--ink)";
+const ON_BADGE = "#1b1913"; // the badges keep their light tints, so their number stays dark
 
 /** A receipt path with a zigzag bottom edge, x from 28 to 116. */
 const RECEIPT = `M28 20a6 6 0 0 1 6-6h76a6 6 0 0 1 6 6V112${"l-4 6l-4-6".repeat(11)}z`;
@@ -36,7 +37,7 @@ export function HeroArt({ className }: { className?: string }) {
       {rows.map((r) => (
         <g key={r.n}>
           <circle cx="44" cy={r.y} r="7.5" fill={r.fill} />
-          <text x="44" y={r.y + 3.4} textAnchor="middle" fontSize="9.5" fontWeight="800" fill={INK} style={{ fontFamily: "inherit" }}>
+          <text x="44" y={r.y + 3.4} textAnchor="middle" fontSize="9.5" fontWeight="800" fill={ON_BADGE} style={{ fontFamily: "inherit" }}>
             {r.n}
           </text>
           <rect x="57" y={r.y - 3.5} width={r.bar} height="7" rx="3.5" fill={INK} opacity="0.22" />
