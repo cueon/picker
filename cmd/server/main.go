@@ -39,7 +39,7 @@ func loadConfig() config {
 		APIKey:        os.Getenv("GENRANK_API_KEY"),
 		APIBase:       env("GENRANK_BASE_URL", "https://www.genrank.com"),
 		DataDir:       env("DATA_DIR", "data"),
-		CallInterval:  duration("COLLECT_CALL_INTERVAL", 3*time.Second), // 20 calls/min
+		CallInterval:  duration("COLLECT_CALL_INTERVAL", 7*time.Second), // under 10 calls/min, the limit of a key issued on the site
 		CheckInterval: duration("COLLECT_CHECK_INTERVAL", time.Hour),
 	}
 }
@@ -74,7 +74,7 @@ func run(log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	fallbackSlugs, err := catalog.LoadSlugs(cfg.DataDir + "/categories.txt")
+	extraSlugs, err := catalog.LoadSlugs(cfg.DataDir + "/categories.txt")
 	if err != nil {
 		return err
 	}
@@ -95,9 +95,9 @@ func run(log *slog.Logger) error {
 			Source: client, Store: st,
 			Interval: cfg.CallInterval, Backoff: time.Minute, Log: log,
 		}
-		refresher.Slugs = func(ctx context.Context) []string {
-			return collector.ResolveSlugs(ctx, client, fallbackSlugs, log)
-		}
+		slugs := collector.SituationSlugs(situations, extraSlugs)
+		log.Info("categories to collect", "count", len(slugs))
+		refresher.Slugs = func(context.Context) []string { return slugs }
 		go refresher.Run(ctx)
 	}
 

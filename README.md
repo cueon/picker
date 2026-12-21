@@ -74,6 +74,13 @@ GENRANK_API_KEY=... go run ./cmd/probe        # 카테고리 목록, 순위 응�
 서버는 시작하면 카테고리 목록을 API에서 받아 전체를 수집합니다(목록 엔드포인트가 없으면 `data/categories.txt`를 사용). 호출 간격은 `COLLECT_CALL_INTERVAL`(기본 3초, 분당 20회)로 조절하고, 이후 주가 바뀌면 자동으로 다시 수집합니다.
 
 `GENRANK_API_KEY`가 없으면 수집하지 않고 저장된 데이터만 서빙합니다.
+
+### API 키와 호출 한도
+
+- 키는 `grk_`로 시작하고 [GenRank.com/api-key](https://www.genrank.com/api-key)에서 계정당 하나 받습니다. 한 번만 보여 주므로 바로 옮겨 둡니다.
+- 로컬은 `.env`(git 제외), 배포는 Kubernetes Secret 같은 비밀 저장소에 `GENRANK_API_KEY`로 둡니다. 브라우저 코드와 git에는 넣지 않습니다. 이 API는 서버에서만 부를 수 있습니다(CORS 없음).
+- 사이트에서 받은 키의 한도는 분당 10회, 하루 100회, 한 달 1,000회입니다. 그래서 호출 간격 기본값은 7초이고(`COLLECT_CALL_INTERVAL`), 수집 대상은 전체 카테고리가 아니라 `data/situations.yml`이 쓰는 카테고리와 `data/categories.txt`입니다. 한 번 수집에 카테고리 수만큼 호출합니다.
+- 분당 한도(429 `RATE_LIMITED`)에 걸리면 `Retry-After`만큼 기다렸다 한 번 다시 부릅니다. 일일 또는 월 한도(`QUOTA_EXCEEDED`)가 소진되면 그 수집은 멈추고, 한도가 풀린 뒤 다음 확인 때 이어서 받습니다.
 개발 중에는 `pnpm dev`(3000)를 켜면 `/api`가 8080으로 전달됩니다.
 
 ### 배포 이미지

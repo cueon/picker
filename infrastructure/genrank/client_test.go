@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"picklist/domain/ranking"
 )
@@ -16,7 +17,7 @@ func TestRankingsSendsKeyAndParses(t *testing.T) {
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}
-		w.Write([]byte(`{"category":"영상 스트리밍 앱","rankings":[{"rank":1,"name":"넷플릭스"}]}`))
+		w.Write([]byte(`{"meta":{},"category":{"key":"ott","name_ko":"영상 스트리밍 앱"},"week_start":"2026-12-20","previous_week":"2026-12-13","rankings":[{"id":"x","slug":"netflix","name":"넷플릭스","rank":1,"score":9.5,"previous_rank":2}]}`))
 	}))
 	defer srv.Close()
 
@@ -24,8 +25,30 @@ func TestRankingsSendsKeyAndParses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Name != "영상 스트리밍 앱" || len(got.Entries) != 1 || got.Entries[0].Name != "넷플릭스" || len(raw) == 0 {
+	if got.Name != "영상 스트리밍 앱" || len(got.Entries) != 1 || got.Entries[0].Name != "넷플릭스" || got.WeekStart != "2026-12-20" || got.Entries[0].PreviousRank == nil || *got.Entries[0].PreviousRank != 2 || len(raw) == 0 {
 		t.Fatalf("got %+v raw=%s", got, raw)
+	}
+}
+
+func TestQuotaAndMinuteLimitsAreTold(t *testing.T) {
+	code := "RATE_LIMITED"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Retry-After", "23")
+		w.WriteHeader(http.StatusTooManyRequests)
+		w.Write([]byte(`{"error":"x","code":"` + code + `"}`))
+	}))
+	defer srv.Close()
+	c := NewClient(srv.URL, "k")
+
+	_, _, err := c.Rankings(context.Background(), "x")
+	var limit *ranking.LimitError
+	if !errors.As(err, &limit) || limit.Quota || limit.RetryAfter != 23*time.Second || !errors.Is(err, ranking.ErrRateLimited) {
+		t.Fatalf("minute limit: got %v", err)
+	}
+	code = "QUOTA_EXCEEDED"
+	_, _, err = c.Rankings(context.Background(), "x")
+	if !errors.As(err, &limit) || !limit.Quota || !errors.Is(err, ranking.ErrQuotaExceeded) || errors.Is(err, ranking.ErrRateLimited) {
+		t.Fatalf("quota: got %v", err)
 	}
 }
 
@@ -48,6 +71,7 @@ func TestParseCategoriesShapes(t *testing.T) {
 	cases := map[string]string{
 		"배열":         `[{"slug":"a","name":"A"},{"slug":"b"}]`,
 		"categories": `{"categories":[{"slug":"a","name":"A"},{"slug":"b"}]}`,
+		"v2 key":     `{"meta":{"total":2},"categories":[{"key":"a","name_ko":"A"},{"key":"b"}]}`,
 		"data와 id":   `{"data":[{"id":"a"},{"id":"b"}]}`,
 		"중복 제거":      `[{"slug":"a"},{"slug":"a"},{"slug":"b"}]`,
 	}

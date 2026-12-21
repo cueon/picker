@@ -35,9 +35,9 @@ type fakeGenRank struct {
 func newFakeGenRank(t *testing.T, key string) *fakeGenRank {
 	f := &fakeGenRank{}
 	data := map[string]string{
-		"ott":   `{"category":"영상 스트리밍 앱","rankings":[{"rank":1,"name":"넷플릭스"},{"rank":2,"name":"TVING"},{"rank":3,"name":"쿠팡플레이"}]}`,
-		"movie": `{"category":"영화 앱","rankings":[{"rank":1,"name":"넷플릭스"},{"rank":2,"name":"TVING"}]}`,
-		"phone": `{"category":"스마트폰","rankings":[{"rank":1,"name":"삼성전자"},{"rank":2,"name":"Apple"}]}`,
+		"ott":   `{"category":{"key":"ott","name_ko":"영상 스트리밍 앱"},"week_start":"2026-12-13","rankings":[{"rank":1,"name":"넷플릭스"},{"rank":2,"name":"TVING"},{"rank":3,"name":"쿠팡플레이"}]}`,
+		"movie": `{"category":{"key":"movie","name_ko":"영화 앱"},"rankings":[{"rank":1,"name":"넷플릭스"},{"rank":2,"name":"TVING"}]}`,
+		"phone": `{"category":{"key":"phone","name_ko":"스마트폰"},"rankings":[{"rank":1,"name":"삼성전자"},{"rank":2,"name":"Apple"}]}`,
 	}
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer "+key {
@@ -86,14 +86,14 @@ func setup(t *testing.T, gr *fakeGenRank) *env {
 	clk := &clock{t: time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)} // 2026-W51
 	holder := &snapshot.Holder{}
 
+	situations := []situation.Situation{{ID: "s", Name: "자취", Items: []situation.SituationItem{{Label: "영상 스트리밍", Category: "ott"}}}}
 	r := &snapshot.Refresher{
 		Source: st, Aliases: aliases, Holder: holder, Now: clk.Now, Log: log,
 		Runner: &collector.Collector{Source: client, Store: st, Log: log},
-		Slugs: func(ctx context.Context) []string {
-			return collector.ResolveSlugs(ctx, client, nil, log)
+		Slugs: func(context.Context) []string {
+			return collector.SituationSlugs(situations, []string{"movie", "phone"})
 		},
 	}
-	situations := []situation.Situation{{ID: "s", Name: "자취", Items: []situation.SituationItem{{Label: "영상 스트리밍", Category: "ott"}}}}
 	return &env{refresher: r, holder: holder, clock: clk,
 		server: (&api.Handler{State: holder, Situations: situations}).Routes()}
 }

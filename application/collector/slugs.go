@@ -1,29 +1,29 @@
 package collector
 
 import (
-	"context"
-	"log/slog"
-
-	"picklist/domain/ranking"
+	"picklist/domain/situation"
 )
 
-// CategoryLister returns the categories the API knows; *genrank.Client implements it.
-type CategoryLister interface {
-	Categories(ctx context.Context) ([]ranking.CategoryRef, error)
-}
-
-// ResolveSlugs asks the API for the category list and falls back to the given
-// slugs (data/categories.txt) when the list is unavailable.
-func ResolveSlugs(ctx context.Context, l CategoryLister, fallback []string, log *slog.Logger) []string {
-	cats, err := l.Categories(ctx)
-	if err != nil {
-		log.Warn("category list unavailable, using data/categories.txt", "err", err, "fallback", len(fallback))
-		return fallback
+// SituationSlugs lists the categories to collect: the ones the situations use,
+// then any extra slugs (data/categories.txt), each once. A key issued on the
+// site allows 100 calls a day and 1,000 a month, so collecting the whole
+// category tree is not possible; only what the screens show is fetched.
+func SituationSlugs(situations []situation.Situation, extra []string) []string {
+	seen := map[string]bool{}
+	var slugs []string
+	add := func(slug string) {
+		if slug != "" && !seen[slug] {
+			seen[slug] = true
+			slugs = append(slugs, slug)
+		}
 	}
-	slugs := make([]string, len(cats))
-	for i, c := range cats {
-		slugs[i] = c.Slug
+	for _, s := range situations {
+		for _, item := range s.Items {
+			add(item.Category)
+		}
 	}
-	log.Info("category list loaded", "categories", len(slugs))
+	for _, slug := range extra {
+		add(slug)
+	}
 	return slugs
 }
