@@ -121,3 +121,14 @@ func TestASubstringDoesNotCrossWordBreaks(t *testing.T) {
 		t.Fatalf("the full name with spaces matches: %v", got)
 	}
 }
+
+func TestAnUnfinishedTermDoesNotOutrankANameThatStartsWithTheQuery(t *testing.T) {
+	d := New([]ranking.CategoryRef{
+		{Key: "vacuums", Name: "청소기 및 로봇청소기", Level: 3, Brands: 400},
+		{Key: "cleaning", Name: "청소업체", Level: 3, Brands: 200},
+	}, map[string][]string{"청소업체": {"cleaning"}})
+	got := keys(d.Search("청소", 5))
+	if len(got) != 2 || got[0] != "vacuums" {
+		t.Fatalf("hits = %v, the product category must come first", got)
+	}
+}

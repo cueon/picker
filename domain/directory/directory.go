@@ -103,10 +103,11 @@ func (d *Directory) Get(key string) (ranking.CategoryRef, bool) {
 // match half of the names.
 const minQuery = 2
 
-// Search returns up to limit categories for the query, best first. A listed
-// term beats a name match, an exact name beats a prefix, a prefix beats a
-// substring; among equals a leaf category comes before a group, then the one
-// with more brands.
+// Search returns up to limit categories for the query, best first. A whole
+// listed term and an exact name come first, then a name that starts with the
+// query, then a term that starts with it (still being typed), then a name that
+// merely contains it. Among equals a leaf category comes before a group, then
+// the one with more brands.
 func (d *Directory) Search(query string, limit int) []Hit {
 	q := match.Key(query)
 	if len([]rune(q)) < minQuery || limit <= 0 {
