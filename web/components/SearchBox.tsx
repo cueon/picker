@@ -10,16 +10,8 @@ import { useDebounced } from "@/lib/useDebounced";
 import { useLoad } from "@/lib/useLoad";
 
 /** One box for products, categories, brands and situations, with the answer under it. */
-type Example = { word: string; situation?: string };
-// Two situations first (they open the checklist at once), then single things to search.
-const EXAMPLES: Example[] = [
-  { word: "자취 시작", situation: "living-alone" },
-  { word: "캠핑 입문", situation: "camping-start" },
-  { word: "강아지 사료" },
-  { word: "배변패드" },
-  { word: "하네스" },
-  { word: "강아지 옷" },
-];
+// Single things to search. The situations are the cards right below, so they are not repeated here.
+const EXAMPLES = ["강아지 간식", "강아지 사료", "강아지 장난감", "배변패드", "하네스", "강아지 옷"];
 
 export function SearchBox({ onActive }: { onActive?: (active: boolean) => void }) {
   const [text, setText] = useState("");
@@ -58,7 +50,7 @@ export function SearchBox({ onActive }: { onActive?: (active: boolean) => void }
         type="search"
         value={text}
         onChange={(e) => change(e.target.value)}
-        placeholder="예: 자취 시작, 배변패드, 하네스"
+        placeholder="예: 강아지 간식, 배변패드, 하네스"
         autoComplete="off"
         enterKeyHint="search"
       />
@@ -66,21 +58,11 @@ export function SearchBox({ onActive }: { onActive?: (active: boolean) => void }
       {!q && !text.trim() && (
         <div className="suggest">
           <span className="hint">이런 걸 찾아보세요</span>
-          {EXAMPLES.map((e) =>
-            e.situation ? (
-              <Link key={e.word} className="chip chip-situation" href={`/situation/?id=${encodeURIComponent(e.situation)}`}>
-                <svg viewBox="0 0 64 64" aria-hidden="true">
-                  <path d="M18 12h28v40l-4-3-5 3-5-3-5 3-5-3-4 3z" fill="currentColor" />
-                  <path d="M24 22h16M24 30h16M24 38h10" stroke="var(--surface)" strokeWidth="4" strokeLinecap="round" />
-                </svg>
-                {e.word}
-              </Link>
-            ) : (
-              <button key={e.word} type="button" className="chip" onClick={() => change(e.word)}>
-                {e.word}
-              </button>
-            ),
-          )}
+          {EXAMPLES.map((word) => (
+            <button key={word} type="button" className="chip" onClick={() => change(word)}>
+              {word}
+            </button>
+          ))}
         </div>
       )}
 
