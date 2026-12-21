@@ -19,6 +19,9 @@ type Situation struct {
 	// Keywords are other words people type for this situation ("자취" for
 	// "자취 시작"), so a search finds the situation as well as single things.
 	Keywords []string `json:"-"`
+	// Topic marks a checklist made on the spot from a searched word, not one we
+	// wrote ahead of time.
+	Topic bool `json:"-"`
 }
 
 // SituationItem is one thing to buy, backed by one GenRank category.
@@ -61,7 +64,8 @@ type Result struct {
 	Name      string     `json:"name"`
 	Desc      string     `json:"desc"`
 	Items     []Item     `json:"items"`
-	Found     int        `json:"found"` // items that have a ranking this week
+	Topic     bool       `json:"topic,omitempty"` // made on the spot from a searched word
+	Found     int        `json:"found"`           // items that have a ranking this week
 	Favorites []Favorite `json:"favorites"`
 
 	// What the AI services agree and disagree on, once the matrices are known.
@@ -102,7 +106,7 @@ const (
 // the snapshot stays in the list with Found=false rather than disappearing, so
 // the screen never silently shows a shorter checklist than the one defined.
 func Build(s Situation, r Ranker) Result {
-	res := Result{ID: s.ID, Name: s.Name, Desc: s.Desc, Items: []Item{}, Favorites: []Favorite{}}
+	res := Result{ID: s.ID, Name: s.Name, Desc: s.Desc, Topic: s.Topic, Items: []Item{}, Favorites: []Favorite{}, Unanimous: []Highlight{}, Split: []Highlight{}}
 	for _, it := range s.Items {
 		item := Item{Label: it.Label, Service: it.Service, Picks: []index.Pick{}}
 		if top, ok := r.Top(it.Category, PicksPerItem); ok && len(top.Picks) > 0 {

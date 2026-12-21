@@ -4,7 +4,7 @@ type Consensus = { unanimous: Highlight[]; split: Highlight[]; agreementReady: b
 
 /** A consensus card needs the matrices to be there and something worth saying. */
 export function hasConsensus(r: Consensus): boolean {
-  return r.agreementReady && (r.unanimous.length > 0 || r.split.length > 0);
+  return r.agreementReady && ((r.unanimous?.length ?? 0) > 0 || (r.split?.length ?? 0) > 0);
 }
 
 /**

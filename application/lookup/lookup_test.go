@@ -502,3 +502,101 @@ func TestWarmStaysWithinTheBudget(t *testing.T) {
 		t.Fatalf("%d fetches with a budget of 1", n)
 	}
 }
+
+// topics ---------------------------------------------------------------
+
+func petCategories() []ranking.CategoryRef {
+	return []ranking.CategoryRef{
+		{Key: "products-pets", Name: "반려동물 용품", Level: 2, Brands: 500},
+		{Key: "products-pets-food", Name: "고양이 사료 및 간식", Level: 3, Brands: 400, Parent: "products-pets"},
+		{Key: "products-pets-toys", Name: "반려동물 장난감", Level: 3, Brands: 300, Parent: "products-pets"},
+		{Key: "products-pets-tech", Name: "반려동물 기기", Level: 3, Brands: 200, Parent: "products-pets"},
+		{Key: "products-pets-grooming", Name: "반려동물 미용용품", Level: 3, Brands: 200, Parent: "products-pets"},
+		{Key: "services-pets-grooming", Name: "반려동물 미용", Level: 3, Brands: 200}, // a service, never a thing to buy
+	}
+}
+
+func newTopicService(t *testing.T, src *fakeSource) (*Service, *holder) {
+	t.Helper()
+	svc, h, _ := newService(t, src, 50)
+	h.s.Directory = directory.New(petCategories(), nil)
+	src.rankWeek = week
+	src.rankBody = rankingJSON("반려동물", "로얄캐닌", "고양이는 처음", "펫프렌즈")
+	return svc, h
+}
+
+func TestSearchOffersATopicMadeFromTheCategoriesAWordFinds(t *testing.T) {
+	src := &fakeSource{}
+	svc, _ := newTopicService(t, src)
+	res, _ := svc.Search(context.Background(), "반려동물")
+	if res.Topic == nil || res.Topic.Word != "반려동물" || res.Topic.Items < situation.MinTopicItems {
+		t.Fatalf("topic = %+v", res.Topic)
+	}
+	for _, n := range res.Topic.Names {
+		if n == "반려동물 미용" {
+			t.Fatalf("a service is not something to buy: %v", res.Topic.Names)
+		}
+	}
+	if src.questions.Load() != 0 {
+		t.Fatalf("a topic from local names must not spend a call, got %d", src.questions.Load())
+	}
+}
+
+func TestSearchFindsTheTopicInsideAQuestionWithoutAskingForEveryWord(t *testing.T) {
+	src := &fakeSource{}
+	svc, _ := newTopicService(t, src)
+	res, _ := svc.Search(context.Background(), "반려동물 키우는데 필요한 것")
+	if res.Topic == nil || res.Topic.Word != "반려동물" {
+		t.Fatalf("topic = %+v", res.Topic)
+	}
+	if n := src.questions.Load(); n != 1 {
+		t.Fatalf("source asked %d times; only the whole sentence may be asked, once", n)
+	}
+}
+
+func TestSearchOffersNoTopicWhenASituationFitsOrTooFewCategoriesDo(t *testing.T) {
+	svc, _ := newTopicService(t, &fakeSource{})
+	if res, _ := svc.Search(context.Background(), "자취"); res.Topic != nil || len(res.Situations) != 1 {
+		t.Fatalf("a written situation comes first: %+v", res)
+	}
+	if res, _ := svc.Search(context.Background(), "고양이"); res.Topic != nil {
+		t.Fatalf("one category is not a checklist: %+v", res.Topic)
+	}
+}
+
+func TestTopicFetchesTheMissingRankingsOnceAndThenServesThemFree(t *testing.T) {
+	src := &fakeSource{}
+	svc, _ := newTopicService(t, src)
+	_, res, err := svc.Topic(context.Background(), "반려동물")
+	if err != nil || !res.Topic || res.Name != "반려동물" || len(res.Items) < situation.MinTopicItems {
+		t.Fatalf("res=%+v err=%v", res, err)
+	}
+	if res.Found != len(res.Items) {
+		t.Fatalf("found %d of %d items", res.Found, len(res.Items))
+	}
+	first := src.rankings.Load()
+	if int(first) != len(res.Items) {
+		t.Fatalf("%d fetches for %d items", first, len(res.Items))
+	}
+	if _, _, err := svc.Topic(context.Background(), "반려동물"); err != nil || src.rankings.Load() != first {
+		t.Fatalf("the second time must cost nothing, fetches %d -> %d (%v)", first, src.rankings.Load(), err)
+	}
+}
+
+func TestTopicWithoutEnoughCategoriesIsNotFound(t *testing.T) {
+	svc, _ := newTopicService(t, &fakeSource{})
+	if _, _, err := svc.Topic(context.Background(), "고양이"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestTopicStopsFetchingWhenTheBudgetIsGone(t *testing.T) {
+	src := &fakeSource{}
+	svc, h := newTopicService(t, src)
+	svc.Budget = NewBudget(1, time.Now) // one call left
+	_ = h
+	_, res, err := svc.Topic(context.Background(), "반려동물")
+	if err != nil || res.Found != 1 || int(src.rankings.Load()) != 1 {
+		t.Fatalf("res.Found=%d fetches=%d err=%v; the list must still show, with what could be fetched", res.Found, src.rankings.Load(), err)
+	}
+}

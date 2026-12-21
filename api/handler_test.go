@@ -6,12 +6,14 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
 
 	"picker/application/lookup"
 	"picker/application/snapshot"
+	"picker/domain/index"
 	"picker/domain/match"
 	"picker/domain/ranking"
 	"picker/domain/receipt"
@@ -236,6 +238,16 @@ func (f *fakeLookup) StoredMatrices(_ context.Context, keys []string) map[string
 	return out
 }
 
+func (f *fakeLookup) Topic(_ context.Context, q string) (situation.Situation, situation.Result, error) {
+	f.query = q
+	if f.err != nil {
+		return situation.Situation{}, situation.Result{}, f.err
+	}
+	sit := situation.NewTopic(q, []situation.SituationItem{{Label: "사료", Category: "products-pets-food"}})
+	picks := []index.Pick{{BrandID: "royal", Name: "로얄캐닌", Rank: 1}}
+	return sit, situation.Result{ID: "topic", Name: q, Topic: true, Items: []situation.Item{{Label: "사료", Found: true, Picks: picks}}, Found: 1}, nil
+}
+
 func (f *fakeLookup) Warm(keys []string) { f.warmed = append(f.warmed, keys...) }
 
 func (f *fakeLookup) Category(_ context.Context, key string) (lookup.Page, error) {
@@ -351,5 +363,64 @@ func TestSituationWarmsMissingMatricesAndIsKeptBrieflyUntilThen(t *testing.T) {
 func TestSituationWorksWithoutLookup(t *testing.T) {
 	if rec := get(t, newServer(testState()), "/api/situations/move"); rec.Code != 200 {
 		t.Fatalf("status = %d", rec.Code)
+	}
+}
+
+func TestTopicAnswersAChecklistMadeOnTheSpot(t *testing.T) {
+	f := &fakeLookup{}
+	rec, out := do(t, serverWith(f, nil), "GET", "/api/topics?q="+url.QueryEscape("고양이"), "")
+	if rec.Code != 200 || f.query != "고양이" || out["topic"] != true || out["name"] != "고양이" || out["week"] == "" {
+		t.Fatalf("status=%d query=%q body=%v", rec.Code, f.query, out)
+	}
+	if cc := rec.Header().Get("Cache-Control"); !strings.Contains(cc, "public") {
+		t.Fatalf("a complete topic is cacheable, got %q", cc)
+	}
+}
+
+func TestTopicThatCannotBeMadeIsNotFoundWithAClearMessage(t *testing.T) {
+	rec, _ := do(t, serverWith(&fakeLookup{err: lookup.ErrNotFound}, nil), "GET", "/api/topics?q=zzz", "")
+	if rec.Code != 404 || !strings.Contains(rec.Body.String(), "체크리스트를 만들지 못했어요") {
+		t.Fatalf("code=%d body=%s", rec.Code, rec.Body)
+	}
+}
+
+func TestTopicIsRateLimitedLikeSearch(t *testing.T) {
+	h := serverWith(&fakeLookup{}, NewLimiter(1, time.Now))
+	if rec, _ := do(t, h, "GET", "/api/topics?q=aa", ""); rec.Code != 200 {
+		t.Fatalf("first topic = %d", rec.Code)
+	}
+	if rec, _ := do(t, h, "GET", "/api/topics?q=aa", ""); rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("second topic = %d, want 429", rec.Code)
+	}
+}
+
+func TestTopicCarriesAgreementOnceTheMatricesAreStored(t *testing.T) {
+	m := ranking.Matrix{Surfaces: []ranking.Surface{
+		{ModelID: "openai/x", Role: "scored"}, {ModelID: "anthropic/y", Role: "scored"},
+	}, Rows: []ranking.MatrixRow{{Name: "로얄캐닌", Cells: []ranking.Cell{
+		{ModelID: "openai/x", Trials: 32, Mentions: 5}, {ModelID: "anthropic/y", Trials: 32, Mentions: 4},
+	}}}}
+	f := &fakeLookup{matrices: map[string]ranking.Matrix{"products-pets-food": m}}
+	rec, out := do(t, serverWith(f, nil), "GET", "/api/topics?q="+url.QueryEscape("고양이"), "")
+	if rec.Code != 200 || out["topic"] != true || out["agreementReady"] != true {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body)
+	}
+	if u, _ := out["unanimous"].([]any); len(u) != 1 {
+		t.Fatalf("unanimous = %v, want the one brand both AI services recommend", out["unanimous"])
+	}
+	if len(f.warmed) != 0 || !strings.Contains(rec.Header().Get("Cache-Control"), "max-age=300") {
+		t.Fatalf("everything was stored, so nothing is warmed and the answer is kept: warmed=%v cc=%q", f.warmed, rec.Header().Get("Cache-Control"))
+	}
+}
+
+func TestTopicWarmsMissingMatricesAndIsKeptBrieflyUntilThen(t *testing.T) {
+	f := &fakeLookup{}
+	rec, out := do(t, serverWith(f, nil), "GET", "/api/topics?q="+url.QueryEscape("고양이"), "")
+	if len(f.warmed) != 1 || f.warmed[0] != "products-pets-food" {
+		t.Fatalf("warmed = %v", f.warmed)
+	}
+	cc := rec.Header().Get("Cache-Control")
+	if !strings.Contains(cc, "max-age=30") || strings.Contains(cc, "max-age=300") || out["agreementReady"] != false {
+		t.Fatalf("cc=%q body=%s", cc, rec.Body)
 	}
 }

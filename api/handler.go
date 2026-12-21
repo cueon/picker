@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io/fs"
 	"net/http"
+	"time"
 
 	"picker/application/lookup"
 	"picker/application/snapshot"
@@ -27,6 +28,8 @@ type Provider interface{ Current() *snapshot.State }
 type Lookup interface {
 	Search(ctx context.Context, query string) (lookup.SearchResult, error)
 	Category(ctx context.Context, key string) (lookup.Page, error)
+	// Topic makes a checklist on the spot for a searched word, and says which situation it made.
+	Topic(ctx context.Context, query string) (situation.Situation, situation.Result, error)
 	// StoredMatrices reads what is already stored, without calling the source.
 	StoredMatrices(ctx context.Context, keys []string) map[string]ranking.Matrix
 	// Warm fetches the missing matrices in the background and returns at once.
@@ -50,6 +53,7 @@ func (h *Handler) Routes() http.Handler {
 	if h.Lookup != nil {
 		mux.HandleFunc("GET /api/search", h.Limit.limited(h.search))
 		mux.HandleFunc("GET /api/categories/{key}", h.Limit.limited(h.category))
+		mux.HandleFunc("GET /api/topics", h.Limit.limited(h.topic))
 	}
 	mux.HandleFunc("GET /api/brands/{id}", h.brand)
 	mux.HandleFunc("POST /api/receipt", h.receipt)
@@ -112,17 +116,7 @@ func (h *Handler) situation(w http.ResponseWriter, r *http.Request) {
 		if sit.ID != id {
 			continue
 		}
-		res := situation.Build(sit, s.Index)
-		maxAge := dataMaxAge
-		if h.Lookup != nil {
-			keys := categoryKeys(sit)
-			res = situation.WithAgreement(res, sit, matrixSet(h.Lookup.StoredMatrices(r.Context(), keys)))
-			if !res.AgreementReady {
-				// Not all there yet: fetch the rest in the background and look again soon.
-				h.Lookup.Warm(keys)
-				maxAge = shortMaxAge
-			}
-		}
+		res, maxAge := h.withAgreement(r.Context(), sit, situation.Build(sit, s.Index), dataMaxAge)
 		writeCached(w, r, struct {
 			weeks
 			situation.Result
@@ -130,6 +124,22 @@ func (h *Handler) situation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeError(w, http.StatusNotFound, "찾을 수 없는 상황이에요.")
+}
+
+// withAgreement adds what the AI services agree on, from the matrices already
+// stored. When some are missing it starts fetching them in the background and
+// asks for a quicker look-again, since the answer is not complete yet.
+func (h *Handler) withAgreement(ctx context.Context, sit situation.Situation, res situation.Result, maxAge time.Duration) (situation.Result, time.Duration) {
+	if h.Lookup == nil {
+		return res, maxAge
+	}
+	keys := categoryKeys(sit)
+	res = situation.WithAgreement(res, sit, matrixSet(h.Lookup.StoredMatrices(ctx, keys)))
+	if !res.AgreementReady {
+		h.Lookup.Warm(keys)
+		maxAge = shortMaxAge
+	}
+	return res, maxAge
 }
 
 // categoryKeys lists the categories a situation shows, each once.
@@ -166,6 +176,41 @@ func (h *Handler) search(w http.ResponseWriter, r *http.Request) {
 		maxAge = shortMaxAge
 	}
 	writeCached(w, r, res, maxAge)
+}
+
+// topic answers a checklist made on the spot for the word in ?q=.
+func (h *Handler) topic(w http.ResponseWriter, r *http.Request) {
+	s := h.ready(w)
+	if s == nil {
+		return
+	}
+	q := []rune(r.URL.Query().Get("q"))
+	if len(q) > maxQueryLen {
+		q = q[:maxQueryLen]
+	}
+	sit, res, err := h.Lookup.Topic(r.Context(), string(q))
+	if errors.Is(err, lookup.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "이 말로는 체크리스트를 만들지 못했어요. 다른 말로 검색해 보세요.")
+		return
+	}
+	if err != nil {
+		writeLookupError(w, err)
+		return
+	}
+	// Some categories may be missing when the source could not be asked: look again soon.
+	maxAge := dataMaxAge
+	if res.Found < len(res.Items) {
+		maxAge = shortMaxAge
+	}
+	// Like a written situation, the AI agreement is added once the matrices are stored.
+	res, maxAge = h.withAgreement(r.Context(), sit, res, maxAge)
+	if fresh := h.State.Current(); fresh != nil {
+		s = fresh
+	}
+	writeCached(w, r, struct {
+		weeks
+		situation.Result
+	}{weeksOf(s), res}, maxAge)
 }
 
 func (h *Handler) category(w http.ResponseWriter, r *http.Request) {
