@@ -9,6 +9,8 @@ import { useDebounced } from "@/lib/useDebounced";
 import { useLoad } from "@/lib/useLoad";
 
 /** One box for products, categories and brands, with the answer under it. */
+const EXAMPLES = ["냉장고", "청소기", "노트북", "이사", "캠핑", "삼성전자"];
+
 export function SearchBox({ onActive }: { onActive?: (active: boolean) => void }) {
   const [text, setText] = useState("");
   const q = searchable(useDebounced(text, 250));
@@ -51,6 +53,17 @@ export function SearchBox({ onActive }: { onActive?: (active: boolean) => void }
         enterKeyHint="search"
       />
 
+      {!q && !text.trim() && (
+        <div className="suggest">
+          <span className="hint">이런 걸 찾아보세요</span>
+          {EXAMPLES.map((word) => (
+            <button key={word} type="button" className="chip" onClick={() => change(word)}>
+              {word}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div aria-live="polite">
         {q && error && <ErrorBox message={error} onRetry={retryable ? retry : undefined} />}
         {q && !error && (!data || typing) && <Loading label="찾는 중" />}
@@ -66,7 +79,8 @@ export function SearchBox({ onActive }: { onActive?: (active: boolean) => void }
                   <ol className="leaders">
                     {c.leaders.map((l) => (
                       <li key={l.rank}>
-                        <span className="leader-rank">{l.rank}위</span> {l.name}
+                        <span className="leader-rank">{l.rank}</span>
+                        {l.name}
                       </li>
                     ))}
                   </ol>

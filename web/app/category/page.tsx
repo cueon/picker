@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useRef } from "react";
 import { Footer } from "@/components/Footer";
 import { ErrorBox, Loading } from "@/components/StateViews";
+import { RankNo } from "@/components/RankNo";
 import { TrendMark } from "@/components/TrendMark";
 import { forgetCategory, getCategory } from "@/lib/api";
 import { isShoppable } from "@/lib/query";
@@ -47,7 +48,8 @@ function CategoryView() {
           data.picks.map((p) => (
             <div className="row pick" key={p.brandId}>
               <span>
-                {p.rank}위 <Link href={`/brand/?id=${encodeURIComponent(p.brandId)}`}>{p.name}</Link>{" "}
+                <RankNo rank={p.rank} />
+                <Link href={`/brand/?id=${encodeURIComponent(p.brandId)}`}>{p.name}</Link>{" "}
                 <TrendMark trend={p.trend} rank={p.rank} prevRank={p.prevRank} />
               </span>
               {shop && (
@@ -62,7 +64,8 @@ function CategoryView() {
             {data.leaders.map((l) => (
               <div className="row" key={l.rank}>
                 <span>
-                  {l.rank}위 {l.name}
+                  <RankNo rank={l.rank} />
+                  {l.name}
                 </span>
               </div>
             ))}

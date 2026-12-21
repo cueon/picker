@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useRef } from "react";
 import { Footer } from "@/components/Footer";
 import { ErrorBox, Loading } from "@/components/StateViews";
+import { RankNo } from "@/components/RankNo";
 import { TrendMark } from "@/components/TrendMark";
 import { getSituation } from "@/lib/api";
 import { favoriteText } from "@/lib/favorite";
@@ -61,7 +62,7 @@ function SituationView() {
               item.picks.map((p) => (
                 <div className="row pick" key={p.brandId}>
                   <span>
-                    {p.rank}위{" "}
+                    <RankNo rank={p.rank} />
                     <Link href={`/brand/?id=${encodeURIComponent(p.brandId)}`}>{p.name}</Link>{" "}
                     <TrendMark trend={p.trend} rank={p.rank} prevRank={p.prevRank} />
                   </span>

@@ -22,12 +22,22 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title, description, images: ["/og.png"] },
 };
 
-export const viewport: Viewport = { themeColor: "#f4f1ea" };
+export const viewport: Viewport = { themeColor: "#f5f2ea" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ko">
       <body>
+        <header className="top">
+          <a className="brand" href="/">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <rect width="64" height="64" rx="14" fill="#17604a" />
+              <path d="M18 12h28v40l-4-3-5 3-5-3-5 3-5-3-4 3z" fill="#fffdf8" />
+              <path d="M24 22h16M24 30h16M24 38h10" stroke="#17604a" strokeWidth="3" strokeLinecap="round" />
+            </svg>
+            픽리스트
+          </a>
+        </header>
         <main>{children}</main>
       </body>
     </html>
