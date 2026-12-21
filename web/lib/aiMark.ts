@@ -4,9 +4,9 @@
  * the Simple Icons set (CC0), 24x24 paths; the trademarks stay with their
  * owners and are used here only to say which service is meant. ChatGPT is not in
  * that set, so its official lockup (public/brand, as OpenAI provides it) is used.
- * Its guidelines forbid colours and effects on it, so it is always shown as
- * provided, and whether it recommended the brand is told outside the logo, in a
- * badge under it, while the other logos dim.
+ * No logo is dimmed, struck through or recoloured: the guidelines of their
+ * owners ask for them as they are. Whether a service recommended a brand is told
+ * outside the logo, in a chip under it.
  */
 export type AiMark = {
   id: string;
