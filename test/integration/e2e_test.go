@@ -47,13 +47,15 @@ func newFakeGenRank(t *testing.T, key string) *fakeGenRank {
 	}
 	data := func() map[string]string {
 		return map[string]string{
-			"ott":   ranking("영상 스트리밍 앱", `{"rank":1,"name":"넷플릭스","previous_rank":2},{"rank":2,"name":"TVING","previous_rank":1},{"rank":3,"name":"쿠팡플레이"}`),
-			"movie": ranking("영화 앱", `{"rank":1,"name":"넷플릭스"},{"rank":2,"name":"TVING"}`),
-			"phone": ranking("스마트폰", `{"rank":1,"name":"삼성전자"},{"rank":2,"name":"Apple"}`),
-			"major": ranking("대형 가전", `{"rank":1,"name":"LG전자"},{"rank":2,"name":"삼성전자"}`),
+			"ott":    ranking("영상 스트리밍 앱", `{"rank":1,"name":"넷플릭스","previous_rank":2},{"rank":2,"name":"TVING","previous_rank":1},{"rank":3,"name":"쿠팡플레이"}`),
+			"movie":  ranking("영화 앱", `{"rank":1,"name":"넷플릭스"},{"rank":2,"name":"TVING"}`),
+			"phone":  ranking("스마트폰", `{"rank":1,"name":"삼성전자"},{"rank":2,"name":"Apple"}`),
+			"fridge": ranking("주방 가전 세트", `{"rank":1,"name":"LG전자"},{"rank":2,"name":"삼성전자"}`),
+			"major":  ranking("대형 가전", `{"rank":1,"name":"LG전자"},{"rank":2,"name":"삼성전자"}`),
 		}
 	}
-	list := `{"total":5,"categories":[
+	list := `{"total":6,"categories":[
+	  {"key":"fridge","name_ko":"주방 가전 세트","level":3,"parent_key":"products","brands":30,"leaders":[]},
 	  {"key":"ott","name_ko":"영상 스트리밍 앱","level":3,"parent_key":"software","brands":50,"leaders":[{"name":"넷플릭스","score":9}]},
 	  {"key":"movie","name_ko":"영화 앱","level":3,"parent_key":"software","brands":20,"leaders":[]},
 	  {"key":"phone","name_ko":"스마트폰","level":3,"parent_key":"products","brands":40,"leaders":[]},
@@ -126,7 +128,10 @@ func setup(t *testing.T, gr *fakeGenRank) *env {
 	holder := &snapshot.Holder{}
 	terms := map[string][]string{"냉장고": {"major"}}
 
-	situations := []situation.Situation{{ID: "s", Name: "자취", Items: []situation.SituationItem{{Label: "영상 스트리밍", Category: "ott"}}}}
+	situations := []situation.Situation{
+		{ID: "s", Name: "자취", Items: []situation.SituationItem{{Label: "영상 스트리밍", Category: "ott"}}},
+		{ID: "appliances", Name: "가전", Items: []situation.SituationItem{{Label: "냉장고", Category: "fridge"}}},
+	}
 	r := &snapshot.Refresher{
 		Source: st, Aliases: aliases, Terms: terms, Holder: holder, Now: clk.Now, Log: log,
 		Runner: &collector.Collector{Source: client, Store: st, Log: log},
@@ -172,7 +177,7 @@ func TestFullPipeline(t *testing.T) {
 
 	e.refresher.Check(ctx)
 
-	if code, st := e.get(t, "/api/status"); code != 200 || st["ready"] != true || st["week"] != "2026-12-13" || st["categories"].(float64) != 3 {
+	if code, st := e.get(t, "/api/status"); code != 200 || st["ready"] != true || st["week"] != "2026-12-13" || st["categories"].(float64) != 4 {
 		t.Fatalf("status = %v", st)
 	}
 
@@ -403,5 +408,45 @@ func TestCategoryPageShowsHowFarTheAIsAgreeAndKeepsItForTheWeek(t *testing.T) {
 	e.get(t, "/api/categories/major")
 	if gr.matrices.Load() != 1 {
 		t.Fatalf("matrix fetched %d times, want once", gr.matrices.Load())
+	}
+}
+
+func TestSituationShowsUnanimousAndSplitOnceTheMatricesAreWarmed(t *testing.T) {
+	gr := newFakeGenRank(t, "k")
+	e := setup(t, gr)
+	e.refresher.Check(context.Background())
+
+	// The first visit finds no stored matrix: it answers at once and starts filling them in.
+	_, first := e.get(t, "/api/situations/appliances")
+	if first["agreementReady"] != false {
+		t.Fatalf("first answer = %v", first)
+	}
+
+	var ready map[string]any
+	for i := 0; i < 200; i++ {
+		if _, got := e.get(t, "/api/situations/appliances"); got["agreementReady"] == true {
+			ready = got
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if ready == nil {
+		t.Fatal("the matrices were never warmed")
+	}
+	// LG: 2 of 2 AIs; Samsung: 1 of 2 (Claude never named it).
+	unanimous := ready["unanimous"].([]any)
+	split := ready["split"].([]any)
+	if len(unanimous) != 1 || unanimous[0].(map[string]any)["name"] != "LG전자" {
+		t.Fatalf("unanimous = %v", unanimous)
+	}
+	if len(split) != 1 || split[0].(map[string]any)["name"] != "삼성전자" || split[0].(map[string]any)["count"].(float64) != 1 {
+		t.Fatalf("split = %v", split)
+	}
+	if n := gr.matrices.Load(); n != 1 {
+		t.Fatalf("%d matrix calls for one category, want 1", n)
+	}
+	e.get(t, "/api/situations/appliances")
+	if gr.matrices.Load() != 1 {
+		t.Fatal("once stored, a visit costs no call")
 	}
 }

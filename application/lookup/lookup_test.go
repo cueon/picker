@@ -383,3 +383,51 @@ func TestMatrixFetchIsPartOfTheBudget(t *testing.T) {
 		t.Fatal("no budget, no matrix call")
 	}
 }
+
+func TestStoredMatricesNeverCallTheSource(t *testing.T) {
+	src := &fakeSource{matrix: threeAIMatrix()}
+	svc, _, store := newService(t, src, 10)
+	raw, _ := json.Marshal(threeAIMatrix())
+	store.matrices["vacuums"] = raw
+
+	got := svc.StoredMatrices(context.Background(), []string{"vacuums", "major"})
+	if len(got) != 1 || len(got["vacuums"].Rows) != 2 || src.matrices.Load() != 0 {
+		t.Fatalf("got %d matrices, source calls %d; only the stored one, and no call", len(got), src.matrices.Load())
+	}
+}
+
+func waitFor(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+	for i := 0; i < 200; i++ {
+		if cond() {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("timed out waiting for %s", what)
+}
+
+func TestWarmFetchesOnlyWhatIsMissingAndOnlyOnce(t *testing.T) {
+	src := &fakeSource{matrix: threeAIMatrix()}
+	svc, _, store := newService(t, src, 50)
+	raw, _ := json.Marshal(threeAIMatrix())
+	store.matrices["vacuums"] = raw // already stored
+
+	svc.Warm([]string{"vacuums", "major", "phone"})
+	waitFor(t, "two matrices", func() bool { return src.matrices.Load() == 2 })
+	svc.Warm([]string{"vacuums", "major", "phone"})
+	time.Sleep(100 * time.Millisecond)
+	if n := src.matrices.Load(); n != 2 {
+		t.Fatalf("%d fetches; a stored matrix costs nothing and a second warm finds everything stored", n)
+	}
+}
+
+func TestWarmStaysWithinTheBudget(t *testing.T) {
+	src := &fakeSource{matrix: threeAIMatrix()}
+	svc, _, _ := newService(t, src, 1)
+	svc.Warm([]string{"a", "b", "c", "d"})
+	time.Sleep(200 * time.Millisecond)
+	if n := src.matrices.Load(); n != 1 {
+		t.Fatalf("%d fetches with a budget of 1", n)
+	}
+}

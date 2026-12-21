@@ -18,6 +18,7 @@ import (
 	"picklist/application/collector"
 	"picklist/application/lookup"
 	"picklist/application/snapshot"
+	"picklist/domain/situation"
 	"picklist/infrastructure/catalog"
 	"picklist/infrastructure/genrank"
 	"picklist/infrastructure/store"
@@ -118,6 +119,7 @@ func run(log *slog.Logger) error {
 		log.Info("categories to collect", "count", len(slugs))
 		refresher.Slugs = func(context.Context) []string { return slugs }
 		go refresher.Run(ctx)
+		go warmSituations(ctx, search, situations, cfg.CheckInterval)
 	}
 
 	webFS, err := fs.Sub(web.Out, "out")
@@ -166,4 +168,32 @@ func number(name string, def int) int {
 		return def
 	}
 	return n
+}
+
+// warmSituations keeps the matrices of the situations' categories stored for
+// the week being served, so the situation screens can show how far the AI
+// services agree without a visitor having to wait for it. A stored matrix costs
+// nothing to check, so doing it every interval only calls the source after a
+// new week has been loaded.
+func warmSituations(ctx context.Context, search *lookup.Service, situations []situation.Situation, every time.Duration) {
+	var keys []string
+	seen := map[string]bool{}
+	for _, s := range situations {
+		for _, it := range s.Items {
+			if !seen[it.Category] {
+				seen[it.Category] = true
+				keys = append(keys, it.Category)
+			}
+		}
+	}
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		search.Warm(keys)
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
 }

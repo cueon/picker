@@ -223,10 +223,8 @@ func (s *Service) Category(ctx context.Context, key string) (Page, error) {
 // fetched once (within the budget, shared between simultaneous visitors) and
 // saved. A page without it is still a good page, so every failure is quiet.
 func (s *Service) matrix(ctx context.Context, st *snapshot.State, key string) (ranking.Matrix, bool) {
-	if raw, ok, err := s.Store.Matrix(ctx, st.SnapshotID, key); err == nil && ok {
-		if m, err := parseMatrix(raw); err == nil {
-			return m, true
-		}
+	if m, ok := s.storedMatrix(ctx, st, key); ok {
+		return m, true
 	}
 	v, _, _ := s.flight.Do("matrix:"+key, func() (any, error) {
 		if !s.Budget.Allow() {
@@ -248,6 +246,69 @@ func (s *Service) matrix(ctx context.Context, st *snapshot.State, key string) (r
 	})
 	m, ok := v.(ranking.Matrix)
 	return m, ok
+}
+
+// storedMatrix reads a matrix that was fetched earlier this week. It never
+// calls the source, so it is cheap enough to use on every request.
+func (s *Service) storedMatrix(ctx context.Context, st *snapshot.State, key string) (ranking.Matrix, bool) {
+	raw, ok, err := s.Store.Matrix(ctx, st.SnapshotID, key)
+	if err != nil || !ok {
+		return ranking.Matrix{}, false
+	}
+	m, err := parseMatrix(raw)
+	return m, err == nil
+}
+
+// StoredMatrices returns the matrices of the given categories that are already
+// stored for the snapshot being served; the others are left out.
+func (s *Service) StoredMatrices(ctx context.Context, keys []string) map[string]ranking.Matrix {
+	out := map[string]ranking.Matrix{}
+	st := s.States.Current()
+	if st == nil {
+		return out
+	}
+	for _, key := range keys {
+		if m, ok := s.storedMatrix(ctx, st, key); ok {
+			out[key] = m
+		}
+	}
+	return out
+}
+
+const (
+	warmWorkers = 3
+	warmTimeout = 3 * time.Minute
+)
+
+// Warm fetches, in the background, the matrices of these categories that are
+// not stored yet, a few at a time, within the call budget. It returns at once
+// and may be called as often as wanted: a category that is already stored or is
+// being fetched costs nothing.
+func (s *Service) Warm(keys []string) {
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), warmTimeout)
+		defer cancel()
+		st := s.States.Current()
+		if st == nil {
+			return
+		}
+		jobs := make(chan string)
+		var wg sync.WaitGroup
+		for i := 0; i < warmWorkers; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for key := range jobs {
+					s.matrix(ctx, st, key)
+				}
+			}()
+		}
+		for _, key := range keys {
+			jobs <- key
+		}
+		close(jobs)
+		wg.Wait()
+	}()
 }
 
 func parseMatrix(raw []byte) (ranking.Matrix, error) {
