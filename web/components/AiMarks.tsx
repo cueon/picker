@@ -43,7 +43,7 @@ export function AiMarks({ verdicts, captions = true }: { verdicts: Verdict[]; ca
             <span className="ai-logo">
               <Logo modelId={v.modelId} label={v.label} />
             </span>
-            {captions && <small>{m.official ? (v.on ? "추천" : "추천 안 함") : m.caption}</small>}
+            {captions && (m.official ? <small className="ai-badge">{v.on ? "✓ 추천" : "✕ 추천 안 함"}</small> : <small>{m.caption}</small>)}
           </span>
         );
       })}
