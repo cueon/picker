@@ -145,6 +145,9 @@ func TestWithAgreementListsUnanimousAndSplitPicks(t *testing.T) {
 	if len(got.Split) != 2 || got.Split[0].Name != "위니아" || got.Split[1].Name != "Dyson" {
 		t.Fatalf("split = %+v", got.Split)
 	}
+	if len(got.Unanimous[0].Cells) == 0 {
+		t.Fatalf("a highlight carries what each AI said: %+v", got.Unanimous[0])
+	}
 	for _, h := range got.Unanimous {
 		if h.Count != h.Total {
 			t.Fatalf("a unanimous pick must have every AI: %+v", h)
