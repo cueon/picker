@@ -58,6 +58,7 @@ const (
 	searchCategories = 5
 	searchBrands     = 5
 	searchSituations = 2
+	topicLookups     = 10 // local categories looked at for one word of a topic
 	pageSize         = 20
 	maxCachedQueries = 500
 )
@@ -103,11 +104,21 @@ type SearchResult struct {
 	// Situations are the checklists the words mean, so a search finds "자취 시작"
 	// as well as single things.
 	Situations []SituationHit `json:"situations"`
-	Categories []CategoryHit  `json:"categories"`
-	Brands     []match.Brand  `json:"brands"`
+	// Topic is a checklist the words can make on the spot, when no written
+	// situation fits and enough shoppable categories do.
+	Topic      *TopicHit     `json:"topic,omitempty"`
+	Categories []CategoryHit `json:"categories"`
+	Brands     []match.Brand `json:"brands"`
 	// Limited is set when nothing local fitted and the question search could
 	// not be used (budget used up or the source failed).
 	Limited bool `json:"limited,omitempty"`
+}
+
+// TopicHit is a checklist made on the spot for a word.
+type TopicHit struct {
+	Word  string   `json:"word"`
+	Items int      `json:"items"`
+	Names []string `json:"names"` // the categories it is made of
 }
 
 // SituationHit is a checklist a search leads to.
@@ -168,7 +179,8 @@ func (s *Service) Search(ctx context.Context, query string) (SearchResult, error
 		res.Brands = b
 	}
 
-	if len(res.Situations) == 0 && len(res.Categories) == 0 && len(res.Brands) == 0 && len([]rune(match.Key(query))) >= 2 {
+	nothingLocal := len(res.Situations) == 0 && len(res.Categories) == 0 && len(res.Brands) == 0
+	if nothingLocal && len([]rune(match.Key(query))) >= 2 {
 		cats, ok := s.askWhatItMeans(ctx, st.Week, query)
 		res.Limited = !ok
 		for _, c := range cats {
@@ -178,7 +190,90 @@ func (s *Service) Search(ctx context.Context, query string) (SearchResult, error
 			}
 		}
 	}
+
+	// A word with no written situation may still make a checklist of things to buy.
+	// The source is asked only when nothing local fitted, the same rule as above.
+	if len(res.Situations) == 0 {
+		var found []ranking.CategoryRef
+		for _, c := range res.Categories {
+			if ref, ok := st.Directory.Get(c.Key); ok {
+				found = append(found, ref)
+			}
+		}
+		// The source is asked about the first word only when the search found
+		// nothing at all, and no brand: a word that already fits local categories
+		// needs no question (a known word costs no call), and a brand is not a topic.
+		askSource := !res.Limited && len(res.Brands) == 0 && len(res.Categories) == 0
+		if word, items := s.topicFor(ctx, st, query, found, askSource); items != nil {
+			names := make([]string, 0, len(items))
+			for _, it := range items {
+				names = append(names, it.Label)
+			}
+			res.Topic = &TopicHit{Word: word, Items: len(items), Names: names}
+		}
+	}
 	return res, nil
+}
+
+// topicFor finds the topic word of a query and the things to buy for it. It
+// looks first at the categories the search already found, then at the local
+// names for each word of the query, and only then (when askSource) asks the
+// source about the first word, which the weekly cache keeps for the week.
+func (s *Service) topicFor(ctx context.Context, st *snapshot.State, query string, found []ranking.CategoryRef, askSource bool) (string, []situation.SituationItem) {
+	words := situation.TopicWords(query)
+	if len(words) == 0 {
+		return "", nil
+	}
+	if items := situation.TopicItems(found); items != nil {
+		return words[0], items
+	}
+	for _, w := range words {
+		var cats []ranking.CategoryRef
+		for _, h := range st.Directory.Search(w, topicLookups) {
+			cats = append(cats, h.Category)
+		}
+		if items := situation.TopicItems(cats); items != nil {
+			return w, items
+		}
+	}
+	// Short words ("이사") are too loose to be worth a call.
+	if askSource && len([]rune(words[0])) >= 3 {
+		got, _ := s.askWhatItMeans(ctx, st.Week, words[0])
+		var cats []ranking.CategoryRef
+		for _, c := range got {
+			if known, ok := st.Directory.Get(c.Key); ok {
+				cats = append(cats, known)
+			}
+		}
+		if items := situation.TopicItems(cats); items != nil {
+			return words[0], items
+		}
+	}
+	return "", nil
+}
+
+// Topic makes the checklist for a searched word on the spot. Each category's
+// ranking comes from the snapshot, or is fetched once (within the budget) like
+// a category page, so a topic costs at most a few calls the first time and none
+// for the rest of the week. The AI-service agreement is left out: it would
+// double the calls.
+func (s *Service) Topic(ctx context.Context, query string) (situation.Result, error) {
+	st := s.States.Current()
+	if st == nil {
+		return situation.Result{}, ErrNotReady
+	}
+	word, items := s.topicFor(ctx, st, query, nil, true)
+	if items == nil {
+		return situation.Result{}, ErrNotFound
+	}
+	for _, it := range items {
+		if _, stored := st.Index.Top(it.Category, 1); !stored && s.fetch(ctx, st, it.Category) {
+			if fresh := s.States.Current(); fresh != nil {
+				st = fresh
+			}
+		}
+	}
+	return situation.Build(situation.NewTopic(word, items), st.Index), nil
 }
 
 func hit(c ranking.CategoryRef, via string) CategoryHit {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -236,6 +237,14 @@ func (f *fakeLookup) StoredMatrices(_ context.Context, keys []string) map[string
 	return out
 }
 
+func (f *fakeLookup) Topic(_ context.Context, q string) (situation.Result, error) {
+	f.query = q
+	if f.err != nil {
+		return situation.Result{}, f.err
+	}
+	return situation.Result{ID: "topic", Name: q, Topic: true, Items: []situation.Item{{Label: "사료", Found: true}}, Found: 1}, nil
+}
+
 func (f *fakeLookup) Warm(keys []string) { f.warmed = append(f.warmed, keys...) }
 
 func (f *fakeLookup) Category(_ context.Context, key string) (lookup.Page, error) {
@@ -351,5 +360,33 @@ func TestSituationWarmsMissingMatricesAndIsKeptBrieflyUntilThen(t *testing.T) {
 func TestSituationWorksWithoutLookup(t *testing.T) {
 	if rec := get(t, newServer(testState()), "/api/situations/move"); rec.Code != 200 {
 		t.Fatalf("status = %d", rec.Code)
+	}
+}
+
+func TestTopicAnswersAChecklistMadeOnTheSpot(t *testing.T) {
+	f := &fakeLookup{}
+	rec, out := do(t, serverWith(f, nil), "GET", "/api/topics?q="+url.QueryEscape("고양이"), "")
+	if rec.Code != 200 || f.query != "고양이" || out["topic"] != true || out["name"] != "고양이" || out["week"] == "" {
+		t.Fatalf("status=%d query=%q body=%v", rec.Code, f.query, out)
+	}
+	if cc := rec.Header().Get("Cache-Control"); !strings.Contains(cc, "public") {
+		t.Fatalf("a complete topic is cacheable, got %q", cc)
+	}
+}
+
+func TestTopicThatCannotBeMadeIsNotFoundWithAClearMessage(t *testing.T) {
+	rec, _ := do(t, serverWith(&fakeLookup{err: lookup.ErrNotFound}, nil), "GET", "/api/topics?q=zzz", "")
+	if rec.Code != 404 || !strings.Contains(rec.Body.String(), "체크리스트를 만들지 못했어요") {
+		t.Fatalf("code=%d body=%s", rec.Code, rec.Body)
+	}
+}
+
+func TestTopicIsRateLimitedLikeSearch(t *testing.T) {
+	h := serverWith(&fakeLookup{}, NewLimiter(1, time.Now))
+	if rec, _ := do(t, h, "GET", "/api/topics?q=aa", ""); rec.Code != 200 {
+		t.Fatalf("first topic = %d", rec.Code)
+	}
+	if rec, _ := do(t, h, "GET", "/api/topics?q=aa", ""); rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("second topic = %d, want 429", rec.Code)
 	}
 }

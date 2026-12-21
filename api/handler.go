@@ -27,6 +27,8 @@ type Provider interface{ Current() *snapshot.State }
 type Lookup interface {
 	Search(ctx context.Context, query string) (lookup.SearchResult, error)
 	Category(ctx context.Context, key string) (lookup.Page, error)
+	// Topic makes a checklist on the spot for a searched word.
+	Topic(ctx context.Context, query string) (situation.Result, error)
 	// StoredMatrices reads what is already stored, without calling the source.
 	StoredMatrices(ctx context.Context, keys []string) map[string]ranking.Matrix
 	// Warm fetches the missing matrices in the background and returns at once.
@@ -50,6 +52,7 @@ func (h *Handler) Routes() http.Handler {
 	if h.Lookup != nil {
 		mux.HandleFunc("GET /api/search", h.Limit.limited(h.search))
 		mux.HandleFunc("GET /api/categories/{key}", h.Limit.limited(h.category))
+		mux.HandleFunc("GET /api/topics", h.Limit.limited(h.topic))
 	}
 	mux.HandleFunc("GET /api/brands/{id}", h.brand)
 	mux.HandleFunc("POST /api/receipt", h.receipt)
@@ -166,6 +169,39 @@ func (h *Handler) search(w http.ResponseWriter, r *http.Request) {
 		maxAge = shortMaxAge
 	}
 	writeCached(w, r, res, maxAge)
+}
+
+// topic answers a checklist made on the spot for the word in ?q=.
+func (h *Handler) topic(w http.ResponseWriter, r *http.Request) {
+	s := h.ready(w)
+	if s == nil {
+		return
+	}
+	q := []rune(r.URL.Query().Get("q"))
+	if len(q) > maxQueryLen {
+		q = q[:maxQueryLen]
+	}
+	res, err := h.Lookup.Topic(r.Context(), string(q))
+	if errors.Is(err, lookup.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "이 말로는 체크리스트를 만들지 못했어요. 다른 말로 검색해 보세요.")
+		return
+	}
+	if err != nil {
+		writeLookupError(w, err)
+		return
+	}
+	// Some categories may be missing when the source could not be asked: look again soon.
+	maxAge := dataMaxAge
+	if res.Found < len(res.Items) {
+		maxAge = shortMaxAge
+	}
+	if fresh := h.State.Current(); fresh != nil {
+		s = fresh
+	}
+	writeCached(w, r, struct {
+		weeks
+		situation.Result
+	}{weeksOf(s), res}, maxAge)
 }
 
 func (h *Handler) category(w http.ResponseWriter, r *http.Request) {
