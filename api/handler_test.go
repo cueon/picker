@@ -178,33 +178,33 @@ func TestSituationResult(t *testing.T) {
 	}
 }
 
-func TestAnswersCarryRankChangesWhenThereIsAPreviousWeek(t *testing.T) {
-	last := map[string][]byte{
-		"ott": []byte(`{"category":"영상 스트리밍 앱","rankings":[{"rank":1,"name":"TVING"},{"rank":2,"name":"넷플릭스"}]}`),
+func TestAnswersCarryRankChangesFromTheSourceEvenInTheFirstWeek(t *testing.T) {
+	// The source says Netflix was 2nd last week and TVING 1st; no earlier snapshot of ours is needed.
+	payloads := map[string][]byte{
+		"ott": []byte(`{"category":{"key":"ott","name_ko":"영상 스트리밍 앱"},"week_start":"2026-12-20","previous_week":"2026-12-13",
+			"rankings":[{"rank":1,"name":"넷플릭스","previous_rank":2},{"rank":2,"name":"TVING","previous_rank":1},{"rank":3,"name":"쿠팡플레이"}]}`),
 	}
-	prev, _ := snapshot.NewState("2026-W50", last, nil)
-	cur := testState()
-	cur.CompareTo(prev)
+	cur, _ := snapshot.NewState("2026-12-20", payloads, nil)
 	h := newServer(cur)
 
 	_, out := do(t, h, "GET", "/api/situations/move", "")
-	if out["prevWeek"] != "2026-W50" {
+	if out["prevWeek"] != "2026-12-13" {
 		t.Fatalf("prevWeek = %v", out["prevWeek"])
 	}
-	first := out["items"].([]any)[0].(map[string]any)["picks"].([]any)[0].(map[string]any)
-	if first["name"] != "넷플릭스" || first["trend"] != "up" || first["prevRank"].(float64) != 2 {
+	picks := out["items"].([]any)[0].(map[string]any)["picks"].([]any)
+	want := []string{"up", "down", "new"}
+	for i, p := range picks {
+		if got := p.(map[string]any)["trend"]; got != want[i] {
+			t.Errorf("pick %d trend = %v, want %s", i, got, want[i])
+		}
+	}
+	if first := picks[0].(map[string]any); first["prevRank"].(float64) != 2 {
 		t.Fatalf("first pick = %v", first)
 	}
 
 	_, brand := do(t, h, "GET", "/api/brands/"+match.Key("넷플릭스"), "")
-	app := brand["card"].(map[string]any)["appearances"].([]any)
-	var found bool
-	for _, a := range app {
-		if m := a.(map[string]any); m["category"] == "ott" {
-			found = m["trend"] == "up"
-		}
-	}
-	if brand["prevWeek"] != "2026-W50" || !found {
+	app := brand["card"].(map[string]any)["appearances"].([]any)[0].(map[string]any)
+	if brand["prevWeek"] != "2026-12-13" || app["trend"] != "up" {
 		t.Fatalf("brand = %v", brand)
 	}
 }

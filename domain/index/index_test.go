@@ -4,17 +4,18 @@ import (
 	"testing"
 
 	"picklist/domain/match"
+	"picklist/domain/ranking"
 )
 
 func sample() []Entry {
 	return []Entry{
-		{"ott", "영상 스트리밍 앱", 1, "넷플릭스"},
-		{"ott", "영상 스트리밍 앱", 2, "TVING"},
-		{"ott", "영상 스트리밍 앱", 3, "쿠팡플레이"},
-		{"movie", "영화 앱", 1, "넷플릭스"},
-		{"movie", "영화 앱", 2, "TVING"},
-		{"sports", "스포츠 중계", 1, "쿠팡플레이"},
-		{"sports", "스포츠 중계", 2, "TVING"},
+		{Category: "ott", CategoryName: "영상 스트리밍 앱", Rank: 1, Name: "넷플릭스"},
+		{Category: "ott", CategoryName: "영상 스트리밍 앱", Rank: 2, Name: "TVING"},
+		{Category: "ott", CategoryName: "영상 스트리밍 앱", Rank: 3, Name: "쿠팡플레이"},
+		{Category: "movie", CategoryName: "영화 앱", Rank: 1, Name: "넷플릭스"},
+		{Category: "movie", CategoryName: "영화 앱", Rank: 2, Name: "TVING"},
+		{Category: "sports", CategoryName: "스포츠 중계", Rank: 1, Name: "쿠팡플레이"},
+		{Category: "sports", CategoryName: "스포츠 중계", Rank: 2, Name: "TVING"},
 	}
 }
 
@@ -57,9 +58,9 @@ func TestCoBrandsRankedBySharedCategories(t *testing.T) {
 func TestAliasMergesRowsAndKeepsBestRank(t *testing.T) {
 	aliases := match.NewAliases(map[string][]string{"삼성전자": {"삼성", "Samsung"}})
 	idx := Build([]Entry{
-		{"tv", "TV", 3, "삼성"},
-		{"tv", "TV", 1, "Samsung"}, // same brand twice in one category
-		{"phone", "스마트폰", 2, "삼성전자"},
+		{Category: "tv", CategoryName: "TV", Rank: 3, Name: "삼성"},
+		{Category: "tv", CategoryName: "TV", Rank: 1, Name: "Samsung"}, // same brand twice in one category
+		{Category: "phone", CategoryName: "스마트폰", Rank: 2, Name: "삼성전자"},
 	}, aliases)
 
 	if idx.Len() != 1 {
@@ -72,7 +73,7 @@ func TestAliasMergesRowsAndKeepsBestRank(t *testing.T) {
 }
 
 func TestBuildIgnoresInvalidRows(t *testing.T) {
-	idx := Build([]Entry{{"a", "A", 0, "무효"}, {"a", "A", 1, "  "}}, nil)
+	idx := Build([]Entry{{Category: "a", CategoryName: "A", Rank: 0, Name: "무효"}, {Category: "a", CategoryName: "A", Rank: 1, Name: "  "}}, nil)
 	if idx.Len() != 0 {
 		t.Fatalf("invalid rows must be skipped, got %d brands", idx.Len())
 	}
@@ -98,49 +99,18 @@ func TestTopReturnsBestRankedFirstAndHonoursLimit(t *testing.T) {
 	}
 }
 
-func TestApplyPreviousMarksMoves(t *testing.T) {
-	prev := Build([]Entry{
-		{"ott", "영상 스트리밍 앱", 1, "TVING"},
-		{"ott", "영상 스트리밍 앱", 2, "넷플릭스"},
-		{"ott", "영상 스트리밍 앱", 3, "왓챠"},
-		{"movie", "영화 앱", 1, "넷플릭스"},
+func TestBuildCarriesTrendToPicksAndCards(t *testing.T) {
+	idx := Build([]Entry{
+		{Category: "ott", CategoryName: "영상 스트리밍 앱", Rank: 1, Name: "넷플릭스", Trend: ranking.TrendUp, PrevRank: 2},
+		{Category: "ott", CategoryName: "영상 스트리밍 앱", Rank: 2, Name: "TVING", Trend: ranking.TrendNew},
 	}, nil)
-	cur := Build(sample(), nil) // ott: 넷플릭스 1, TVING 2, 쿠팡플레이 3; movie: 넷플릭스 1, TVING 2
-	cur.ApplyPrevious(prev)
 
-	top, _ := cur.Top("ott", 3)
-	want := map[string]struct {
-		trend Trend
-		prev  int
-	}{
-		"넷플릭스":  {TrendUp, 2},
-		"TVING": {TrendDown, 1},
-		"쿠팡플레이": {TrendNew, 0},
+	top, _ := idx.Top("ott", 2)
+	if top.Picks[0].Trend != ranking.TrendUp || top.Picks[0].PrevRank != 2 || top.Picks[1].Trend != ranking.TrendNew {
+		t.Fatalf("picks = %+v", top.Picks)
 	}
-	for _, p := range top.Picks {
-		w := want[p.Name]
-		if p.Trend != w.trend || p.PrevRank != w.prev {
-			t.Errorf("%s: trend=%q prev=%d, want %q %d", p.Name, p.Trend, p.PrevRank, w.trend, w.prev)
-		}
-	}
-
-	card, _ := cur.Card(match.Key("넷플릭스"))
-	for _, a := range card.Appearances {
-		if a.Category == "movie" && a.Trend != TrendSame {
-			t.Errorf("movie trend = %q, want same", a.Trend)
-		}
-	}
-}
-
-func TestApplyPreviousIgnoresCategoriesMissingLastTime(t *testing.T) {
-	prev := Build([]Entry{{"ott", "영상 스트리밍 앱", 1, "넷플릭스"}}, nil)
-	cur := Build(sample(), nil)
-	cur.ApplyPrevious(prev)
-
-	top, _ := cur.Top("sports", 3) // not collected last time
-	for _, p := range top.Picks {
-		if p.Trend != "" {
-			t.Fatalf("%s must stay unmarked, got %q", p.Name, p.Trend)
-		}
+	card, _ := idx.Card(match.Key("넷플릭스"))
+	if a := card.Appearances[0]; a.Trend != ranking.TrendUp || a.PrevRank != 2 {
+		t.Fatalf("appearance = %+v", a)
 	}
 }
