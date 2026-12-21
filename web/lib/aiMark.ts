@@ -3,9 +3,10 @@
  * caption, because two Naver services and Google share a logo. The marks are
  * the Simple Icons set (CC0), 24x24 paths; the trademarks stay with their
  * owners and are used here only to say which service is meant. ChatGPT is not in
- * that set, so its official lockup (public/brand, as OpenAI provides it) is used
- * and, as its guidelines ask, left unmodified: it is never dimmed or struck
- * through, and the recommended or not is told in words under it.
+ * that set, so its official lockup (public/brand, as OpenAI provides it) is used.
+ * Its guidelines forbid colours and effects on it, so it is always shown as
+ * provided, and whether it recommended the brand is told outside the logo, in a
+ * badge under it, while the other logos dim.
  */
 export type AiMark = {
   id: string;

@@ -250,18 +250,19 @@ footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line);
 .ai-logo { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; }
 .ai-mark small { font-size: .62rem; line-height: 1.1; white-space: nowrap; font-weight: 600; }
 .ai-mark.off { color: var(--muted); }
-.ai-mark.off .ai-logo { opacity: .38; }
-.ai-mark.off .ai-logo::after {
+.ai-mark.off:not(.official) .ai-logo { opacity: .38; }
+.ai-mark.off:not(.official) .ai-logo::after {
   content: ""; position: absolute; left: -2px; right: -2px; top: 50%; border-top: 2px solid currentColor; transform: rotate(-45deg);
 }
-.ai-mark.off small { opacity: .7; }
+.ai-mark.off:not(.official) small { opacity: .7; }
 /* ChatGPT 공식 로고: 원본 그대로 두고 흐리게 하거나 사선을 긋지 않는다. 테마에 따라 검정과 흰색 파일 중 하나만 보인다. */
-.ai-mark.official .ai-logo { width: auto; height: 20px; }
+.ai-mark.official .ai-logo { width: auto; height: 20px; margin-bottom: 1px; }
 .ai-mark.official .ai-logo img { height: 100%; width: auto; display: block; }
-.ai-mark.official.off .ai-logo { opacity: 1; }
-.ai-mark.official.off .ai-logo::after { content: none; }
-.ai-mark.official small { color: var(--accent); font-weight: 700; }
-.ai-mark.official.off small { color: var(--muted); font-weight: 600; opacity: 1; }
+/* 로고는 건드리지 않고, 추천 여부는 로고 바깥의 배지로 보여 준다. 배지는 로고와 겹치지 않는다. */
+.ai-mark.official { gap: 4px; }
+.ai-badge { padding: 1px 7px; border-radius: 999px; font-weight: 800; }
+.ai-mark.official.on .ai-badge { background: var(--tint); color: var(--accent-strong); }
+.ai-mark.official.off .ai-badge { background: var(--line); color: var(--muted); }
 .ai-logo img.oai-white { display: none; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .ai-logo img.oai-black { display: none; }
