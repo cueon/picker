@@ -138,9 +138,12 @@ export type CategoryHit = {
   via: "name" | "term" | "question";
   leaders: Leader[];
 };
+export type SituationHit = { id: string; name: string; desc: string; items: number };
 export type SearchResult = {
   week: string;
   query: string;
+  /** Checklists the words mean ("자취 시작"). Missing in an answer from before this field existed. */
+  situations?: SituationHit[];
   categories: CategoryHit[];
   brands: Brand[];
   limited?: boolean;
