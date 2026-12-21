@@ -32,8 +32,8 @@ type Store interface {
 type Collector struct {
 	Source   Source
 	Store    Store
-	Interval time.Duration // pause between calls; 3s keeps us under 20 calls/min
-	Backoff  time.Duration // pause after a 429
+	Interval time.Duration // pause between calls; 7s keeps a key under its 10 calls/min
+	Backoff  time.Duration // pause after a 429 that gave no Retry-After
 	// MinCoverage is the share of slugs that must be saved before a snapshot
 	// counts as finished (default 0.9). Below it the snapshot stays open and
 	// the next run resumes it.
@@ -75,6 +75,11 @@ func (c *Collector) Run(ctx context.Context, week string, slugs []string) (int64
 				if ctx.Err() != nil {
 					return id, ctx.Err()
 				}
+				if errors.Is(err, ranking.ErrQuotaExceeded) {
+					// Stop: every further call is refused until the quota resets.
+					// The snapshot stays open and the next run resumes it.
+					return id, fmt.Errorf("collect %s: %w", week, err)
+				}
 				failed = append(failed, slug)
 				c.Log.Warn("category failed", "slug", slug, "pass", pass, "err", err)
 				continue
@@ -107,8 +112,14 @@ func (c *Collector) Run(ctx context.Context, week string, slugs []string) (int64
 func (c *Collector) fetchOne(ctx context.Context, snapshotID int64, slug string) error {
 	_, raw, err := c.Source.Rankings(ctx, slug)
 	if errors.Is(err, ranking.ErrRateLimited) {
-		// Wait once and retry; a second 429 is reported as a failure.
-		if err := sleep(ctx, c.Backoff); err != nil {
+		// Requests refused for the minute still count toward it, so wait the
+		// time the source asked for (Backoff when it gave none) and retry once.
+		wait := c.Backoff
+		var limit *ranking.LimitError
+		if errors.As(err, &limit) && limit.RetryAfter > 0 {
+			wait = limit.RetryAfter
+		}
+		if err := sleep(ctx, wait); err != nil {
 			return err
 		}
 		_, raw, err = c.Source.Rankings(ctx, slug)

@@ -4,18 +4,69 @@
 // client in infrastructure fills them.
 package ranking
 
-import "errors"
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+)
 
 // Entry is one row of a category ranking.
 type Entry struct {
 	Rank int    `json:"rank"`
 	Name string `json:"name"`
+	// PreviousRank is the rank in the previous kept edition; nil when the
+	// entry is new or the two editions are not comparable.
+	PreviousRank *int `json:"previous_rank"`
 }
 
 // Category is the ranking of one category, as the source prints it.
 type Category struct {
-	Name    string  `json:"category"`
-	Entries []Entry `json:"rankings"`
+	Name         string
+	WeekStart    string
+	PreviousWeek string
+	Entries      []Entry
+}
+
+// UnmarshalJSON reads GenRank API v2, where category is an object
+// ({"key": ..., "name_ko": ...}), and still accepts a plain string name.
+func (c *Category) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Category     json.RawMessage `json:"category"`
+		WeekStart    string          `json:"week_start"`
+		PreviousWeek string          `json:"previous_week"`
+		Rankings     []Entry         `json:"rankings"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	name, err := categoryName(raw.Category)
+	if err != nil {
+		return err
+	}
+	*c = Category{Name: name, WeekStart: raw.WeekStart, PreviousWeek: raw.PreviousWeek, Entries: raw.Rankings}
+	return nil
+}
+
+func categoryName(raw json.RawMessage) (string, error) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return "", nil
+	}
+	var text string
+	if json.Unmarshal(raw, &text) == nil {
+		return text, nil
+	}
+	var object struct {
+		Key    string `json:"key"`
+		NameKo string `json:"name_ko"`
+	}
+	if err := json.Unmarshal(raw, &object); err != nil {
+		return "", fmt.Errorf("category must be a string or an object: %w", err)
+	}
+	if object.NameKo != "" {
+		return object.NameKo, nil
+	}
+	return object.Key, nil
 }
 
 // CategoryRef names a category without its ranking.
@@ -24,5 +75,31 @@ type CategoryRef struct {
 	Name string
 }
 
-// ErrRateLimited means the source asked us to slow down, so callers can back off.
+// ErrRateLimited means the key went over its per-minute limit; wait and retry.
 var ErrRateLimited = errors.New("ranking source: rate limited")
+
+// ErrQuotaExceeded means the daily or monthly quota is used up; retrying
+// before the quota resets only wastes the requests that are left.
+var ErrQuotaExceeded = errors.New("ranking source: quota exceeded")
+
+// LimitError is a 429 from the source: which limit was hit and how long to wait.
+type LimitError struct {
+	Quota      bool
+	RetryAfter time.Duration
+}
+
+func (e *LimitError) Error() string {
+	kind := "rate limited"
+	if e.Quota {
+		kind = "quota exceeded"
+	}
+	return fmt.Sprintf("ranking source: %s (retry after %s)", kind, e.RetryAfter)
+}
+
+// Is lets errors.Is match ErrRateLimited and ErrQuotaExceeded.
+func (e *LimitError) Is(target error) bool {
+	if e.Quota {
+		return target == ErrQuotaExceeded
+	}
+	return target == ErrRateLimited
+}

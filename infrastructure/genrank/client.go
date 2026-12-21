@@ -13,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"time"
 
 	"picklist/domain/ranking"
@@ -30,7 +31,8 @@ func NewClient(baseURL, apiKey string) *Client {
 
 // Rankings returns the parsed rankings and the untouched response body.
 func (c *Client) Rankings(ctx context.Context, slug string) (ranking.Category, []byte, error) {
-	u := fmt.Sprintf("%s/api/v2/categories/%s/rankings?language=ko", c.BaseURL, url.PathEscape(slug))
+	// limit=100 is the most one request returns, for the same one request.
+	u := fmt.Sprintf("%s/api/v2/categories/%s/rankings?language=ko&limit=100", c.BaseURL, url.PathEscape(slug))
 	body, err := c.get(ctx, u)
 	if err != nil {
 		return ranking.Category{}, nil, err
@@ -100,7 +102,7 @@ func ParseCategories(body []byte) ([]ranking.CategoryRef, error) {
 			continue
 		}
 		seen[slug] = true
-		out = append(out, ranking.CategoryRef{Slug: slug, Name: firstString(m, "name", "title", "category")})
+		out = append(out, ranking.CategoryRef{Slug: slug, Name: firstString(m, "name_ko", "name", "title", "category")})
 	}
 	if len(out) == 0 {
 		return nil, errors.New("genrank: no categories found in response")
@@ -134,9 +136,23 @@ func (c *Client) get(ctx context.Context, u string) ([]byte, error) {
 	}
 	switch {
 	case resp.StatusCode == http.StatusTooManyRequests:
-		return nil, ranking.ErrRateLimited
+		return nil, limitError(resp, body)
 	case resp.StatusCode != http.StatusOK:
 		return nil, fmt.Errorf("genrank: GET %s returned %d", u, resp.StatusCode)
 	}
 	return body, nil
+}
+
+// limitError reads a 429: QUOTA_EXCEEDED means the day or month is used up,
+// anything else is the per-minute limit. Retry-After says how long to wait.
+func limitError(resp *http.Response, body []byte) error {
+	var parsed struct {
+		Code string `json:"code"`
+	}
+	_ = json.Unmarshal(body, &parsed)
+	wait := time.Minute
+	if seconds, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && seconds > 0 {
+		wait = time.Duration(seconds) * time.Second
+	}
+	return &ranking.LimitError{Quota: parsed.Code == "QUOTA_EXCEEDED", RetryAfter: wait}
 }

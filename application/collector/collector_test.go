@@ -5,10 +5,12 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
 	"picklist/domain/ranking"
+	"picklist/domain/situation"
 )
 
 type fakeSource struct {
@@ -87,6 +89,38 @@ func TestRateLimitRetriesOnce(t *testing.T) {
 	}
 }
 
+func TestRateLimitWaitsForRetryAfter(t *testing.T) {
+	src := &fakeSource{
+		calls:   map[string]int{},
+		failure: map[string][]error{"a": {&ranking.LimitError{RetryAfter: 20 * time.Millisecond}}},
+	}
+	st := &fakeStore{saved: map[string]bool{}}
+	c := newCollector(src, st)
+	c.Backoff = time.Hour // would hang the test if Retry-After were ignored
+	start := time.Now()
+	if _, err := c.Run(context.Background(), "w", []string{"a"}); err != nil {
+		t.Fatal(err)
+	}
+	if src.calls["a"] != 2 || time.Since(start) < 20*time.Millisecond {
+		t.Fatalf("calls=%d elapsed=%s", src.calls["a"], time.Since(start))
+	}
+}
+
+func TestQuotaExceededStopsTheRun(t *testing.T) {
+	src := &fakeSource{
+		calls:   map[string]int{},
+		failure: map[string][]error{"b": {&ranking.LimitError{Quota: true, RetryAfter: time.Hour}}},
+	}
+	st := &fakeStore{saved: map[string]bool{}}
+	_, err := newCollector(src, st).Run(context.Background(), "w", []string{"a", "b", "c"})
+	if !errors.Is(err, ranking.ErrQuotaExceeded) {
+		t.Fatalf("want quota error, got %v", err)
+	}
+	if src.calls["b"] != 1 || src.calls["c"] != 0 || st.finished != 0 || !st.saved["a"] {
+		t.Fatalf("must stop at the first quota refusal and keep what was saved: calls=%v saved=%v finished=%d", src.calls, st.saved, st.finished)
+	}
+}
+
 func TestFailedCategoryGetsASecondPass(t *testing.T) {
 	src := &fakeSource{
 		calls:   map[string]int{},
@@ -152,25 +186,13 @@ func TestWeek(t *testing.T) {
 	}
 }
 
-type fakeLister struct {
-	cats []ranking.CategoryRef
-	err  error
-}
-
-func (f fakeLister) Categories(context.Context) ([]ranking.CategoryRef, error) { return f.cats, f.err }
-
-func TestResolveSlugsPrefersAPIList(t *testing.T) {
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	got := ResolveSlugs(context.Background(), fakeLister{cats: []ranking.CategoryRef{{Slug: "a"}, {Slug: "b"}}}, []string{"x"}, log)
-	if len(got) != 2 || got[0] != "a" {
-		t.Fatalf("got %v", got)
+func TestSituationSlugsDedupesAndAppendsExtra(t *testing.T) {
+	situations := []situation.Situation{
+		{Items: []situation.SituationItem{{Category: "a"}, {Category: "b"}}},
+		{Items: []situation.SituationItem{{Category: "b"}, {Category: "c"}, {Category: ""}}},
 	}
-}
-
-func TestResolveSlugsFallsBackToFile(t *testing.T) {
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	got := ResolveSlugs(context.Background(), fakeLister{err: errors.New("404")}, []string{"x", "y"}, log)
-	if len(got) != 2 || got[0] != "x" {
-		t.Fatalf("got %v", got)
+	got := SituationSlugs(situations, []string{"c", "d"})
+	if want := "a b c d"; strings.Join(got, " ") != want {
+		t.Fatalf("got %v, want %s", got, want)
 	}
 }
