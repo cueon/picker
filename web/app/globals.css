@@ -1,26 +1,51 @@
 /* 픽리스트 화면 스타일. 색과 간격은 :root 의 값만 쓰고, 영수증(.paper)은 이미지로 저장되므로
    외부 글꼴이나 이미지에 기대지 않는다. */
-:root {
-  --bg: #f5f2ea;
-  --surface: #ffffff;
-  --paper: #fffdf8;
-  --ink: #1b1913;
-  --muted: #6b665a;
-  --line: #e6e1d3;
-  --accent: #17604a;
-  --accent-strong: #0f4a39;
-  --tint: #e9f2ed;
-  --shadow: 0 1px 2px rgba(40, 30, 10, .05), 0 10px 28px rgba(40, 30, 10, .07);
+:root { color-scheme: light dark; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+/* 색 값. light-dark(밝은 값, 어두운 값)에서 어느 쪽을 쓸지는 그 요소의 color-scheme 이 정한다.
+   기본은 기기 설정을 따르고, 헤더 버튼으로 고르면 data-theme 이 덮어쓴다.
+   .paper 에도 같은 블록을 선언하는 이유: 영수증은 이미지로 저장되므로 어두운 화면에서도
+   밝아야 하고, 상속받은 값 대신 종이 안에서 다시 풀어야 확실히 밝은 쪽이 쓰인다. */
+:root, .paper {
+  --bg: light-dark(#f5f2ea, #15140f);
+  --glow: light-dark(#e4efe8, #1d2c25);
+  --surface: light-dark(#ffffff, #1f1d17);
+  --field: light-dark(#fffdf8, #25231c);
+  --ink: light-dark(#1b1913, #efece3);
+  --muted: light-dark(#6b665a, #a8a293);
+  --line: light-dark(#e6e1d3, #37342a);
+  --paper: #fffdf8; /* 영수증 종이: 이미지로 저장되므로 다크 모드에서도 밝다 */
+  --accent: light-dark(#17604a, #5cc2a0);
+  --accent-strong: light-dark(#0f4a39, #86d8bc);
+  --on-accent: light-dark(#ffffff, #0a2a20);
+  --tint: light-dark(#e9f2ed, #22342c);
+  --shadow-1: light-dark(rgba(40, 30, 10, .05), rgba(0, 0, 0, .35));
+  --shadow-2: light-dark(rgba(40, 30, 10, .07), rgba(0, 0, 0, .4));
+  --shadow: 0 1px 2px var(--shadow-1), 0 10px 28px var(--shadow-2);
   --radius: 16px;
   --sans: system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, "Apple SD Gothic Neo", monospace;
-}
 
+  --rank-base: light-dark(#efeadb, #34312680);
+  --rank-1: light-dark(#f6dd8a, #7d6a1f);
+  --rank-2: light-dark(#dfe3e8, #4a5059);
+  --rank-3: light-dark(#ecc9a6, #7a5530);
+  --up-fg: light-dark(#17603a, #8fe0aa);   --up-bg: light-dark(#e0f2e6, #1f3a2a);
+  --down-fg: light-dark(#a23b3b, #f3a1a1); --down-bg: light-dark(#f8e3e3, #3d2323);
+  --new-fg: light-dark(#7a4a00, #f5d58a);  --new-bg: light-dark(#fff0cc, #3d3217);
+  --error-bg: light-dark(#fdf2f2, #2c1b1b);
+  --error-line: light-dark(#ecc9c9, #5a3434);
+  --error-fg: light-dark(#9b2c2c, #f3a1a1);
+  --skeleton-a: light-dark(#eee9da, #2b2920);
+  --skeleton-b: light-dark(#f7f3e8, #36332a);
+}
 * { box-sizing: border-box; }
 html, body { margin: 0; color: var(--ink); }
 body {
   font: 16px/1.6 var(--sans);
-  background: var(--bg) radial-gradient(900px 340px at 50% -80px, #e4efe8 0%, rgba(245, 242, 234, 0) 70%) no-repeat;
+  background: var(--bg) radial-gradient(900px 340px at 50% -80px, var(--glow), transparent 70%) no-repeat;
   /* 한국어는 단어 중간에서 끊기면 읽기 어렵다 */
   word-break: keep-all;
   overflow-wrap: break-word;
@@ -41,14 +66,14 @@ h2 { letter-spacing: -.02em; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 
 /* 상단 바 */
-.top { max-width: 600px; margin: 0 auto; padding: 16px 20px 0; }
+.top { display: flex; align-items: center; justify-content: space-between; max-width: 600px; margin: 0 auto; padding: 16px 20px 0; }
 .brand { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 800; letter-spacing: -.02em; color: var(--accent-strong); }
 .brand svg { width: 28px; height: 28px; border-radius: 8px; }
 
 /* 버튼과 칩 */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px;
-  font: inherit; font-weight: 700; cursor: pointer; color: #fff; background: var(--accent);
+  font: inherit; font-weight: 700; cursor: pointer; color: var(--on-accent); background: var(--accent);
   border: 1px solid var(--accent); border-radius: 12px; text-decoration: none;
   box-shadow: 0 1px 2px rgba(15, 74, 57, .3);
   transition: background .15s, transform .05s;
@@ -69,7 +94,7 @@ h2 { letter-spacing: -.02em; }
 /* 검색 */
 .searchbox {
   width: 100%; min-height: 58px; padding: 14px 18px 14px 52px; font: inherit; font-size: 1.1rem; color: inherit;
-  background: var(--surface) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%236b665a' stroke-width='2.2' stroke-linecap='round'><circle cx='11' cy='11' r='7'/><path d='M20 20l-3.5-3.5'/></svg>") 18px center no-repeat;
+  background: var(--surface) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%238a8577' stroke-width='2.2' stroke-linecap='round'><circle cx='11' cy='11' r='7'/><path d='M20 20l-3.5-3.5'/></svg>") 18px center no-repeat;
   border: 2px solid var(--line); border-radius: 999px; box-shadow: var(--shadow); appearance: none;
 }
 .searchbox::placeholder { color: #9a9486; }
@@ -108,12 +133,14 @@ h2 { letter-spacing: -.02em; }
 .more .actions { margin-bottom: 14px; }
 textarea {
   display: block; width: 100%; min-height: 112px; margin-top: 8px; padding: 12px 14px; font: inherit; color: inherit;
-  background: var(--paper); border: 1px solid var(--line); border-radius: 12px; resize: vertical;
+  background: var(--field); border: 1px solid var(--line); border-radius: 12px; resize: vertical;
 }
 
 /* 영수증: 이미지로 저장되는 부분이라 가장자리를 배경 그래디언트로만 그린다 */
 .paper {
   position: relative; margin-bottom: 28px; padding: 26px 22px 28px; background: var(--paper);
+  /* 어두운 화면에서도 종이는 밝게 둔다. color-scheme 을 바꾸면 이 안의 light-dark() 값이 밝은 쪽으로 풀린다. */
+  color-scheme: light; color: var(--ink);
   font-family: var(--mono); font-size: .95rem; border-radius: 6px 6px 0 0; box-shadow: var(--shadow);
 }
 .paper::after {
@@ -145,24 +172,24 @@ textarea {
 /* 순위 배지: 1, 2, 3위는 색으로도 구분하되 숫자가 항상 있다 */
 .rankno {
   display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 6px; margin-right: 6px;
-  font-size: .85rem; font-weight: 800; color: var(--ink); background: #efeadb; border-radius: 999px; vertical-align: middle;
+  font-size: .85rem; font-weight: 800; color: var(--ink); background: var(--rank-base); border-radius: 999px; vertical-align: middle;
 }
-.rankno.r1 { background: #f6dd8a; }
-.rankno.r2 { background: #dfe3e8; }
-.rankno.r3 { background: #ecc9a6; }
+.rankno.r1 { background: var(--rank-1); }
+.rankno.r2 { background: var(--rank-2); }
+.rankno.r3 { background: var(--rank-3); }
 
 /* 지난주 대비 순위 변화. 색만으로 구분하지 않도록 화살표와 글자를 함께 쓴다. */
 .trend {
   display: inline-block; padding: 2px 7px; border-radius: 999px; vertical-align: middle;
   font-family: var(--sans); font-size: .75rem; font-weight: 700; line-height: 1.25; white-space: nowrap;
 }
-.trend.up { color: #17603a; background: #e0f2e6; }
-.trend.down { color: #a23b3b; background: #f8e3e3; }
+.trend.up { color: var(--up-fg); background: var(--up-bg); }
+.trend.down { color: var(--down-fg); background: var(--down-bg); }
 .trend.same { color: var(--muted); padding-left: 0; padding-right: 0; }
-.trend.new { color: #7a4a00; background: #fff0cc; }
+.trend.new { color: var(--new-fg); background: var(--new-bg); }
 
 .favorite {
-  margin: 6px 0 2px; padding: 12px 14px; border: 1px solid #d9e6dd; border-radius: 12px; background: var(--tint);
+  margin: 6px 0 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--tint);
   font-family: var(--sans);
 }
 .favorite-label { font-size: .8rem; color: var(--accent-strong); font-weight: 700; }
@@ -175,7 +202,7 @@ textarea {
   border: 1px solid var(--line); border-radius: var(--radius);
 }
 .skeleton span {
-  height: 14px; border-radius: 6px; background: linear-gradient(90deg, #eee9da, #f7f3e8, #eee9da);
+  height: 14px; border-radius: 6px; background: linear-gradient(90deg, var(--skeleton-a), var(--skeleton-b), var(--skeleton-a));
   background-size: 200% 100%; animation: shimmer 1.4s linear infinite;
 }
 @keyframes shimmer { to { background-position: -200% 0; } }
@@ -183,8 +210,8 @@ textarea {
   .skeleton span { animation: none; }
   .hit, .card, .btn { transition: none; }
 }
-.errorbox { margin-top: 14px; padding: 16px 18px; border: 1px solid #ecc9c9; background: #fdf2f2; border-radius: var(--radius); }
-.errorbox p { margin: 0 0 4px; color: #9b2c2c; }
+.errorbox { margin-top: 14px; padding: 16px 18px; border: 1px solid var(--error-line); background: var(--error-bg); border-radius: var(--radius); }
+.errorbox p { margin: 0 0 4px; color: var(--error-fg); }
 
 footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: .82rem; text-align: center; line-height: 1.7; }
 
@@ -195,3 +222,11 @@ footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line);
   .paper { padding: 22px 16px 26px; font-size: .9rem; }
   .actions .btn { flex: 1 1 100%; }
 }
+
+/* 화면 테마 버튼 */
+.themebtn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; font: inherit; font-size: .82rem;
+  color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 999px; cursor: pointer;
+}
+.themebtn:hover { color: var(--ink); border-color: var(--accent); }
+.themebtn svg { width: 16px; height: 16px; }

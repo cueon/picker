@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { themeInitScript } from "@/lib/theme";
 import "./globals.css";
 
 const title = "픽리스트: 뭐 사지? AI한테 물어봐요";
@@ -22,11 +24,19 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title, description, images: ["/og.png"] },
 };
 
-export const viewport: Viewport = { themeColor: "#f5f2ea" };
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f5f2ea" },
+    { media: "(prefers-color-scheme: dark)", color: "#15140f" },
+  ],
+};
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="ko">
+    <html lang="ko" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body>
         <header className="top">
           <a className="brand" href="/">
@@ -37,6 +47,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             </svg>
             픽리스트
           </a>
+          <ThemeToggle />
         </header>
         <main>{children}</main>
       </body>
