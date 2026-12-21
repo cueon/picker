@@ -33,6 +33,7 @@ type fakeGenRank struct {
 	lists    atomic.Int32
 	asked    atomic.Int32 // searches by words (the q parameter)
 	down     atomic.Bool
+	listDown atomic.Bool  // the category list route fails
 	week     atomic.Value // the week_start the source reports
 }
 
@@ -70,6 +71,10 @@ func newFakeGenRank(t *testing.T, key string) *fakeGenRank {
 				return
 			}
 			f.lists.Add(1)
+			if f.listDown.Load() {
+				http.Error(w, "unavailable", http.StatusInternalServerError)
+				return
+			}
 			io.WriteString(w, list)
 			return
 		}
@@ -331,5 +336,31 @@ func TestUnknownCategoryNeverCostsACall(t *testing.T) {
 	before := gr.rankings.Load()
 	if code, _ := e.get(t, "/api/categories/not-in-the-list"); code != http.StatusNotFound || gr.rankings.Load() != before {
 		t.Fatalf("status=%d calls=%d", code, gr.rankings.Load()-before)
+	}
+}
+
+func TestAWeekCollectedWithoutTheCategoryListGetsItOnTheNextCheck(t *testing.T) {
+	gr := newFakeGenRank(t, "k")
+	gr.listDown.Store(true)
+	e := setup(t, gr)
+	ctx := context.Background()
+
+	e.refresher.Check(ctx) // the rankings are collected, the list is not
+	if e.holder.Current() == nil {
+		t.Fatal("the rankings must be served even without the list")
+	}
+	if _, out := e.get(t, "/api/search?q=%EC%8A%A4%EB%A7%88%ED%8A%B8%ED%8F%B0"); len(out["categories"].([]any)) != 0 {
+		t.Fatalf("without the list a category name finds nothing: %v", out)
+	}
+
+	gr.listDown.Store(false)
+	e.refresher.Check(ctx) // the week is already collected; only the list is missing
+	if _, out := e.get(t, "/api/search?q=%EC%8A%A4%EB%A7%88%ED%8A%B8%ED%8F%B0"); len(out["categories"].([]any)) != 1 {
+		t.Fatalf("after the backfill search must work: %v", out)
+	}
+	before := gr.lists.Load()
+	e.refresher.Check(ctx)
+	if gr.lists.Load() != before {
+		t.Fatal("the list must not be fetched again once it is stored")
 	}
 }

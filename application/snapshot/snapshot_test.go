@@ -39,6 +39,18 @@ type fakeRunner struct {
 	slugs []string
 	err   error
 	after func() // simulates the collector finishing a snapshot
+
+	listCalls int
+	listErr   error
+	afterList func() // simulates the category list being stored
+}
+
+func (r *fakeRunner) SaveCategoryList(context.Context, int64) error {
+	r.listCalls++
+	if r.listErr == nil && r.afterList != nil {
+		r.afterList()
+	}
+	return r.listErr
 }
 
 func (r *fakeRunner) Run(_ context.Context, week string, slugs []string) (int64, error) {
@@ -196,5 +208,36 @@ func TestReloadServesEvenWithoutACategoryList(t *testing.T) {
 	s := r.Holder.Current()
 	if s == nil || s.Directory == nil || s.Directory.Len() != 0 {
 		t.Fatalf("state = %+v, want an empty directory", s)
+	}
+}
+
+func TestCheckFetchesTheMissingCategoryListForTheWeekThatIsAlreadyCollected(t *testing.T) {
+	src := &fakeSource{info: Info{ID: 1, Week: "2026-W51"}, ok: true, payloads: map[string][]byte{"ott": []byte(ott)}}
+	run := &fakeRunner{afterList: func() {
+		src.categories = []byte(`{"categories":[{"key":"vacuums","name_ko":"청소기","level":3,"brands":10}]}`)
+	}}
+	r := newRefresher(src, run, "ott")
+	r.Check(context.Background())
+
+	if run.calls != 0 || run.listCalls != 1 {
+		t.Fatalf("collect calls=%d list calls=%d, want 0 and 1", run.calls, run.listCalls)
+	}
+	if s := r.Holder.Current(); s == nil || len(s.Directory.Search("청소기", 3)) != 1 {
+		t.Fatalf("search must work right after the list was fetched: %+v", s)
+	}
+	r.Check(context.Background())
+	if run.listCalls != 1 {
+		t.Fatalf("once stored, the list must not be fetched again (%d calls)", run.listCalls)
+	}
+}
+
+func TestCheckRetriesTheCategoryListNextTimeWhenItFails(t *testing.T) {
+	src := &fakeSource{info: Info{ID: 1, Week: "2026-W51"}, ok: true, payloads: map[string][]byte{"ott": []byte(ott)}}
+	run := &fakeRunner{listErr: errors.New("api down")}
+	r := newRefresher(src, run, "ott")
+	r.Check(context.Background())
+	r.Check(context.Background())
+	if run.listCalls != 2 || r.Holder.Current() != nil {
+		t.Fatalf("list calls=%d state=%v; a failed list must be retried and must not reload", run.listCalls, r.Holder.Current())
 	}
 }

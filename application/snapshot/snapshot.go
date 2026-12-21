@@ -86,6 +86,8 @@ type Source interface {
 // Runner collects a new snapshot; *collector.Collector implements it.
 type Runner interface {
 	Run(ctx context.Context, week string, slugs []string) (int64, error)
+	// SaveCategoryList stores the category list for an existing snapshot.
+	SaveCategoryList(ctx context.Context, snapshotID int64) error
 }
 
 // Refresher keeps the Holder current. Runner and Slugs may be nil, in which
@@ -157,6 +159,7 @@ func (r *Refresher) Check(ctx context.Context) {
 		return
 	}
 	if ok && info.Week == week {
+		r.backfillCategoryList(ctx, info)
 		return
 	}
 	slugs := r.Slugs(ctx)
@@ -167,6 +170,27 @@ func (r *Refresher) Check(ctx context.Context) {
 	r.Log.Info("collecting", "week", week, "categories", len(slugs))
 	if _, err := r.Runner.Run(ctx, week, slugs); err != nil {
 		r.Log.Error("collect failed; keeping previous snapshot", "err", err)
+		return
+	}
+	if err := r.Reload(ctx); err != nil {
+		r.Log.Error("reload failed", "err", err)
+	}
+}
+
+// backfillCategoryList gives a snapshot that was collected before search
+// existed, or whose list failed to download, the category list it lacks. It
+// costs one call and only when the list is missing, so it is retried by the
+// next check until it works.
+func (r *Refresher) backfillCategoryList(ctx context.Context, info Info) {
+	if r.Runner == nil {
+		return
+	}
+	if _, has, err := r.Source.Categories(ctx, info.ID); err != nil || has {
+		return
+	}
+	r.Log.Info("this week has no category list yet; fetching it so search works", "week", info.Week)
+	if err := r.Runner.SaveCategoryList(ctx, info.ID); err != nil {
+		r.Log.Warn("category list not saved", "err", err)
 		return
 	}
 	if err := r.Reload(ctx); err != nil {

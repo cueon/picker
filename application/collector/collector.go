@@ -67,7 +67,7 @@ func (c *Collector) Run(ctx context.Context, week string, slugs []string) (int64
 		return 0, fmt.Errorf("list collected: %w", err)
 	}
 
-	if err := c.saveCategoryList(ctx, id); err != nil {
+	if err := c.saveCategoryListForRun(ctx, id); err != nil {
 		return id, err
 	}
 
@@ -116,14 +116,22 @@ func (c *Collector) Run(ctx context.Context, week string, slugs []string) (int64
 	return id, nil
 }
 
-// saveCategoryList stores the category list that search is built on. Search
-// is a nicety next to the rankings, so a failure is logged and the run goes on;
-// only a used-up quota stops it, because nothing would work anyway.
-func (c *Collector) saveCategoryList(ctx context.Context, snapshotID int64) error {
+// SaveCategoryList fetches the category list that search is built on and
+// stores it with the snapshot. Run does it for every new snapshot; the
+// refresher calls it for a snapshot that was collected before search existed.
+func (c *Collector) SaveCategoryList(ctx context.Context, snapshotID int64) error {
 	raw, err := c.Source.CategoryList(ctx)
-	if err == nil {
-		err = c.Store.SaveCategories(ctx, snapshotID, raw)
+	if err != nil {
+		return err
 	}
+	return c.Store.SaveCategories(ctx, snapshotID, raw)
+}
+
+// saveCategoryListForRun is the Run step. Search is a nicety next to the
+// rankings, so a failure is logged and the run goes on; only a used-up quota
+// stops it, because nothing would work anyway.
+func (c *Collector) saveCategoryListForRun(ctx context.Context, snapshotID int64) error {
+	err := c.SaveCategoryList(ctx, snapshotID)
 	switch {
 	case err == nil:
 		return sleep(ctx, c.Interval)
