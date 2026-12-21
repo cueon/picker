@@ -8,7 +8,6 @@ package genrank
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -49,74 +48,39 @@ func Parse(body []byte) (ranking.Category, error) {
 	return out, nil
 }
 
-// categoryListPaths are tried in order; the list endpoint is not documented in
-// the material we had, so discovery is best effort and callers fall back to a
-// slug file when it fails.
-var categoryListPaths = []string{"/api/v2/categories?language=ko", "/api/v2/categories"}
+// CategoryList returns the raw response of the category list route: every
+// category with its place in the tree and its top three brands. One call.
+func (c *Client) CategoryList(ctx context.Context) ([]byte, error) {
+	return c.get(ctx, c.BaseURL+"/api/v2/categories?language=ko&limit=1000")
+}
 
 // Categories lists every category the API knows.
 func (c *Client) Categories(ctx context.Context) ([]ranking.CategoryRef, error) {
-	var lastErr error
-	for _, p := range categoryListPaths {
-		body, err := c.get(ctx, c.BaseURL+p)
-		if err != nil {
-			lastErr = err
-			continue
-		}
-		cats, err := ParseCategories(body)
-		if err != nil {
-			lastErr = err
-			continue
-		}
-		return cats, nil
+	body, err := c.CategoryList(ctx)
+	if err != nil {
+		return nil, err
 	}
-	return nil, fmt.Errorf("genrank: category list unavailable: %w", lastErr)
+	return ParseCategories(body)
 }
 
-// ParseCategories accepts a bare array or an object wrapping one under
-// categories / data / items / results, with slug, id or key identifying each
-// category.
+// SearchCategories asks the API which categories fit words that appear in the
+// names or in the questions asked about them ("냉장고" finds "대형 가전").
+func (c *Client) SearchCategories(ctx context.Context, q string) ([]ranking.CategoryRef, error) {
+	u := fmt.Sprintf("%s/api/v2/categories?language=ko&limit=6&q=%s", c.BaseURL, url.QueryEscape(q))
+	body, err := c.get(ctx, u)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCategories(body)
+}
+
+// ParseCategories reads the category list route's response.
 func ParseCategories(body []byte) ([]ranking.CategoryRef, error) {
-	var root any
-	if err := json.Unmarshal(body, &root); err != nil {
+	var list ranking.CategoryList
+	if err := json.Unmarshal(body, &list); err != nil {
 		return nil, fmt.Errorf("genrank: parse categories: %w", err)
 	}
-	list, _ := root.([]any)
-	if obj, ok := root.(map[string]any); ok {
-		for _, key := range []string{"categories", "data", "items", "results"} {
-			if l, ok := obj[key].([]any); ok {
-				list = l
-				break
-			}
-		}
-	}
-	var out []ranking.CategoryRef
-	seen := map[string]bool{}
-	for _, it := range list {
-		m, ok := it.(map[string]any)
-		if !ok {
-			continue
-		}
-		slug := firstString(m, "slug", "id", "key")
-		if slug == "" || seen[slug] {
-			continue
-		}
-		seen[slug] = true
-		out = append(out, ranking.CategoryRef{Slug: slug, Name: firstString(m, "name_ko", "name", "title", "category")})
-	}
-	if len(out) == 0 {
-		return nil, errors.New("genrank: no categories found in response")
-	}
-	return out, nil
-}
-
-func firstString(m map[string]any, keys ...string) string {
-	for _, k := range keys {
-		if s, ok := m[k].(string); ok && s != "" {
-			return s
-		}
-	}
-	return ""
+	return list.Categories, nil
 }
 
 func (c *Client) get(ctx context.Context, u string) ([]byte, error) {

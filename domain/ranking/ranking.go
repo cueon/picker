@@ -109,10 +109,28 @@ func (c Category) comparable() bool {
 	return false
 }
 
-// CategoryRef names a category without its ranking.
+// Leader is one of the top brands the category list shows for each category.
+type Leader struct {
+	ID    string  `json:"id"`
+	Slug  string  `json:"slug"`
+	Name  string  `json:"name"`
+	Score float64 `json:"score"`
+}
+
+// CategoryRef is a category as the category list prints it: its place in the
+// tree and the top three brands of its current ranking.
 type CategoryRef struct {
-	Slug string
-	Name string
+	Key     string   `json:"key"`
+	Name    string   `json:"name_ko"`
+	Level   int      `json:"level"`
+	Parent  string   `json:"parent_key"` // empty at the top of the tree
+	Brands  int      `json:"brands"`     // entities ranked in it
+	Leaders []Leader `json:"leaders"`
+}
+
+// CategoryList is the response of the category list route.
+type CategoryList struct {
+	Categories []CategoryRef `json:"categories"`
 }
 
 // ErrRateLimited means the key went over its per-minute limit; wait and retry.
