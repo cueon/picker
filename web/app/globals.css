@@ -90,6 +90,9 @@ h2 { letter-spacing: -.02em; }
   text-decoration: none; cursor: pointer; transition: border-color .15s, background .15s;
 }
 .chip:hover { border-color: var(--accent); background: var(--tint); }
+/* 상황 칩: 눌러서 바로 체크리스트로 가는 칩이라 개별 검색 칩과 다르게 보인다 */
+.chip-situation { gap: 5px; font-weight: 700; color: var(--accent-strong); border-color: var(--accent); background: var(--tint); }
+.chip-situation svg { width: 14px; height: 14px; flex: none; }
 
 /* 검색 */
 .searchbox {
