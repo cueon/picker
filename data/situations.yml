@@ -1,10 +1,59 @@
-# 상황별 준비물. category 는 GenRank 카테고리 slug 다.
-# 12/21 에 API 로 목록을 받은 뒤 실제 slug 로 교체하고, 없는 항목은 뺀다.
+# 상황별 준비물. category 는 GenRank 카테고리 slug 다(2026-12-21 에 /api/v2/categories 로 확인).
+# GenRank 카테고리는 "냉장고"처럼 낱개 품목이 아니라 "대형 가전"처럼 묶음이라, label 에 묶음 안의 대표 품목을 적는다.
 # service: true 는 쇼핑몰에서 사지 않는 항목(구독, 앱)이라 구매 링크를 달지 않는다.
+# 이 파일의 category 만 수집하므로 하나를 늘릴 때마다 주 1회 호출이 하나 는다(일반 키 하루 100회 한도).
 - id: living-alone
   name: 자취 시작
   desc: 처음 혼자 살 때 챙길 것
   items:
+    - label: 대형 가전(냉장고, 세탁기)
+      category: products-home-appliances-major
+    - label: 소형 주방가전(전자레인지, 밥솥)
+      category: products-home-appliances-small
+    - label: 청소기
+      category: products-home-vacuums
+    - label: 매트리스
+      category: products-home-mattresses
+    - label: 침구
+      category: products-home-bedding
+    - label: 가구
+      category: products-home-furniture
+    - label: 조명
+      category: products-home-lighting
+    - label: 수납 및 정리용품
+      category: products-home-storage
+    - label: 공기청정기
+      category: products-home-air
+    - label: 정수기
+      category: products-home-water-purifiers
     - label: 영상 스트리밍
       category: software-entertainment-videostreaming
       service: true
+- id: school-start
+  name: 입학 준비
+  desc: 새 학기를 시작할 때 챙길 것
+  items:
+    - label: 노트북
+      category: products-electronics-computers
+    - label: 스마트폰과 태블릿
+      category: products-electronics-phones
+    - label: 키보드, 마우스
+      category: products-electronics-peripherals
+    - label: 필기구
+      category: products-office-pens
+    - label: 노트와 다이어리
+      category: products-office-notebooks
+    - label: 신발
+      category: products-fashion-shoes
+- id: camping-start
+  name: 캠핑 입문
+  desc: 캠핑을 처음 시작할 때 챙길 것
+  items:
+    - label: 캠핑 장비
+      category: products-sports-camping
+    - label: 그릴과 야외 조리기구
+      category: products-home-grills
+    - label: 조명
+      category: products-home-lighting
+    - label: 보조배터리
+      category: products-electronics-power

@@ -72,3 +72,15 @@ func TestInvalidYAMLAndMissingFile(t *testing.T) {
 		t.Fatal("missing file must be an error")
 	}
 }
+
+func TestShippedSituationsLoad(t *testing.T) {
+	list, err := LoadSituations("../../data/situations.yml")
+	if err != nil || len(list) == 0 {
+		t.Fatalf("data/situations.yml must load: %v (%d situations)", err, len(list))
+	}
+	for _, s := range list {
+		if len(s.Items) == 0 {
+			t.Fatalf("situation %q has no items", s.ID)
+		}
+	}
+}
