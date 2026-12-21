@@ -114,8 +114,8 @@ h2 { letter-spacing: -.02em; }
 .hit.situation-hit { border-color: var(--accent); }
 .hit-sub { display: block; color: var(--muted); font-size: .85rem; margin: 2px 0 10px; }
 .leaders { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: .92rem; }
-.leaders li { padding: 3px 11px 3px 8px; background: var(--tint); border-radius: 999px; }
-.leader-rank { color: var(--accent); font-size: .78rem; font-weight: 700; margin-right: 2px; }
+.leaders li { display: inline-flex; align-items: center; gap: 7px; padding: 3px 12px 3px 4px; background: var(--tint); border-radius: 999px; }
+.leader-rank { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 999px; background: var(--surface); color: var(--accent-strong); font-size: .8rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .brandhits { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
 
 /* 상황 카드 */
