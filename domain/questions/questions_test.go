@@ -116,3 +116,24 @@ func TestIndexCountsWhatItHolds(t *testing.T) {
 		t.Fatalf("len=%d questions=%d", ix.Len(), ix.Questions())
 	}
 }
+
+func TestNearestFindsWhatSearchDoesNot(t *testing.T) {
+	ix := New([]Category{
+		{Key: "a", Name: "고양이 사료", Questions: []string{"고양이 사료 추천", "어린 고양이가 먹는 사료"}},
+		{Key: "b", Name: "노트북", Questions: []string{"대학생 노트북 추천"}},
+	})
+	if got := ix.Nearest("고양이", 5); len(got) == 0 || got[0].Key != "a" {
+		t.Fatalf("nearest = %v", got)
+	}
+	// No word matches, but a letter pair does.
+	if got := ix.Nearest("노트", 5); len(got) == 0 || got[0].Key != "b" {
+		t.Fatalf("letter pairs = %v", got)
+	}
+	if got := ix.Nearest("zzzz", 5); got != nil {
+		t.Fatalf("nothing shared should find nothing, got %v", got)
+	}
+	var none *Index
+	if none.Nearest("고양이", 5) != nil {
+		t.Fatal("nil index finds nothing")
+	}
+}

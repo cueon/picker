@@ -560,8 +560,9 @@ func TestSearchOffersNoTopicWhenASituationFitsOrTooFewCategoriesDo(t *testing.T)
 	if res, _ := svc.Search(context.Background(), "자취"); res.Topic != nil || len(res.Situations) != 1 {
 		t.Fatalf("a written situation comes first: %+v", res)
 	}
-	if res, _ := svc.Search(context.Background(), "고양이"); res.Topic != nil {
-		t.Fatalf("one category is not a checklist: %+v", res.Topic)
+	// One category is not a good checklist, but it is better than nothing: it is offered as the nearest.
+	if res, _ := svc.Search(context.Background(), "고양이"); res.Topic == nil || res.Topic.Basis != situation.BasisNearest {
+		t.Fatalf("a lone category should be offered as the nearest: %+v", res.Topic)
 	}
 }
 
@@ -584,10 +585,15 @@ func TestTopicFetchesTheMissingRankingsOnceAndThenServesThemFree(t *testing.T) {
 	}
 }
 
-func TestTopicWithoutEnoughCategoriesIsNotFound(t *testing.T) {
+func TestTopicWithTooFewCategoriesIsTheNearestAndNothingFoundIsNotFound(t *testing.T) {
 	svc, _ := newTopicService(t, &fakeSource{})
-	if _, _, err := svc.Topic(context.Background(), "고양이"); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("err = %v, want ErrNotFound", err)
+	sit, res, err := svc.Topic(context.Background(), "고양이")
+	if err != nil || sit.Basis != situation.BasisNearest || len(sit.Items) == 0 || !res.Topic {
+		t.Fatalf("sit=%+v err=%v; want the nearest categories", sit, err)
+	}
+	svc.Questions = fixedIndex{petQuestions()}
+	if _, _, err := svc.Topic(context.Background(), "zzzzqq"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("err = %v, want ErrNotFound for text that shares nothing", err)
 	}
 }
 

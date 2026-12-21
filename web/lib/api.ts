@@ -73,7 +73,7 @@ export type SituationResult = {
   /** Made on the spot from a searched word. */
   topic?: boolean;
   /** For a topic: "questions" when the questions GenRank asked the AI services about each category pointed at it. */
-  basis?: "questions";
+  basis?: "questions" | "nearest";
   favorites: Favorite[];
   ais?: AI[];
   unanimous: Highlight[];
@@ -146,7 +146,7 @@ export type CategoryHit = {
 };
 export type SituationHit = { id: string; name: string; desc: string; items: number };
 /** A checklist the words can make on the spot, from the shoppable categories they lead to. */
-export type TopicHit = { word: string; items: number; names: string[]; basis?: "questions" };
+export type TopicHit = { word: string; items: number; names: string[]; basis?: "questions" | "nearest" };
 export type SearchResult = {
   week: string;
   query: string;
