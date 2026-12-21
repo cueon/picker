@@ -124,6 +124,8 @@ TEST_DATABASE_URL='postgres://picklist:picklist@localhost:5432/picklist?sslmode=
 
 - 다크 모드: 기기 설정을 따르고, 헤더 버튼(자동, 다크, 라이트)으로 직접 고를 수 있습니다. 고른 값은 이 브라우저에만 저장됩니다. 영수증은 이미지로 저장되는 부분이라 다크 모드에서도 밝은 종이로 둡니다.
 
+- 글꼴은 [Pretendard](https://github.com/orioncactus/pretendard)(SIL OFL 1.1)를 앱과 함께 내려줍니다. 화면에 나오는 글자가 든 조각만 받는 동적 서브셋을 쓰고, 영수증 이미지에도 같은 글꼴이 들어갑니다. 그림(첫 화면의 영수증과 돋보기, 빈 결과와 오류 그림)은 SVG로 직접 그렸고, 색은 CSS 변수라서 라이트와 다크에 맞게 바뀝니다. 공유 미리보기 이미지의 원본은 `web/og/og.html`입니다.
+
 ## AI 도구 사용
 
 코드 작성에 Claude Code를 사용했습니다.

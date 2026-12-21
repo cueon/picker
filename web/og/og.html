@@ -1,20 +1,50 @@
 <!doctype html>
-<!-- 공유 미리보기 이미지(public/og.png)의 원본. 다시 만들 때:
+<!-- 공유 미리보기 이미지(public/og.png)의 원본. 글꼴은 node_modules 의 Pretendard 를 쓴다(pnpm install 뒤에 실행).
+     다시 만들 때, web/ 에서:
      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --hide-scrollbars \
        --window-size=1200,630 --screenshot=public/og.png file://$PWD/og/og.html -->
 <meta charset="utf-8">
 <style>
-  html, body { margin: 0; width: 1200px; height: 630px; background: #f4f1ea; }
-  body { font-family: "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif; color: #1d1b16; display: flex; align-items: center; justify-content: center; }
-  .card { width: 1040px; height: 470px; box-sizing: border-box; padding: 56px 64px; background: #fffdf8; border: 3px dashed #1f5f4a; border-radius: 18px; position: relative; }
-  .mark { font-size: 26px; font-weight: 700; color: #1f5f4a; letter-spacing: .04em; }
-  h1 { margin: 22px 0 18px; font-size: 92px; line-height: 1.08; }
-  p { margin: 0; font-size: 36px; line-height: 1.45; color: #4a463b; }
-  .src { position: absolute; right: 64px; bottom: 40px; font-size: 24px; color: #6b665a; }
+  @font-face { font-family: "Pretendard"; font-weight: 400; src: url("../node_modules/pretendard/dist/web/static/woff2/Pretendard-Regular.woff2") format("woff2"); }
+  @font-face { font-family: "Pretendard"; font-weight: 600; src: url("../node_modules/pretendard/dist/web/static/woff2/Pretendard-SemiBold.woff2") format("woff2"); }
+  @font-face { font-family: "Pretendard"; font-weight: 800; src: url("../node_modules/pretendard/dist/web/static/woff2/Pretendard-ExtraBold.woff2") format("woff2"); }
+  html, body { margin: 0; width: 1200px; height: 630px; background: #f5f2ea; }
+  body { font-family: "Pretendard", sans-serif; color: #1b1913; display: flex; align-items: center; justify-content: center; word-break: keep-all;
+    background: #f5f2ea radial-gradient(900px 340px at 50% -80px, #e4efe8, transparent 70%) no-repeat; }
+  .card { width: 1060px; height: 470px; box-sizing: border-box; padding: 52px 64px; background: #fffdf8; border: 3px dashed #17604a; border-radius: 22px; position: relative; display: flex; align-items: center; justify-content: space-between; }
+  .mark { font-size: 26px; font-weight: 800; color: #17604a; letter-spacing: .06em; }
+  h1 { margin: 20px 0 18px; font-size: 92px; line-height: 1.08; font-weight: 800; letter-spacing: -.03em; }
+  h1 span { color: #17604a; }
+  p { margin: 0; font-size: 34px; line-height: 1.5; color: #4a463b; font-weight: 400; }
+  .src { position: absolute; right: 64px; bottom: 34px; font-size: 22px; color: #6b665a; font-weight: 600; }
 </style>
 <div class="card">
-  <div class="mark">PICKLIST</div>
-  <h1>뭐 사지?<br>AI한테 물어봐요</h1>
-  <p>이사, 입학, 캠핑처럼 살 게 많을 때<br>항목마다 AI가 추천한 브랜드를 한 장으로</p>
+  <div>
+    <div class="mark">PICKLIST</div>
+    <h1>뭐 사지?<br><span>AI한테 물어봐요</span></h1>
+    <p>이사, 입학, 캠핑처럼 살 게 많을 때<br>항목마다 AI가 추천한 브랜드를 한 장으로</p>
+  </div>
+  <svg viewBox="0 0 160 140" width="300" height="262">
+<ellipse cx="72" cy="130" rx="50" ry="5" fill="#1b1913" opacity=".08"/>
+<path d="M28 20a6 6 0 0 1 6-6h76a6 6 0 0 1 6 6V112l-4 6l-4-6l-4 6l-4-6l-4 6l-4-6l-4 6l-4-6l-4 6l-4-6l-4 6l-4-6l-4 6l-4-6l-4 6l-4-6l-4 6l-4-6l-4 6l-4-6l-4 6l-4-6z" fill="#fffdf8" stroke="#e6e1d3" stroke-width="2"/>
+<rect x="46" y="26" width="52" height="7" rx="3.5" fill="#1b1913" opacity=".75"/>
+<path d="M38 42H106" stroke="#1b1913" stroke-opacity=".35" stroke-width="1.5" stroke-dasharray="4 3"/>
+<g font-family="Pretendard" font-weight="800" font-size="9.5" text-anchor="middle" fill="#1b1913">
+<circle cx="44" cy="54" r="7.5" fill="#f6dd8a"/><text x="44" y="57.4">1</text>
+<circle cx="44" cy="72" r="7.5" fill="#dfe3e8"/><text x="44" y="75.4">2</text>
+<circle cx="44" cy="90" r="7.5" fill="#ecc9a6"/><text x="44" y="93.4">3</text></g>
+<rect x="57" y="50.5" width="38" height="7" rx="3.5" fill="#1b1913" opacity=".22"/>
+<rect x="57" y="68.5" width="30" height="7" rx="3.5" fill="#1b1913" opacity=".22"/>
+<rect x="57" y="86.5" width="34" height="7" rx="3.5" fill="#1b1913" opacity=".22"/>
+<rect x="97" y="49.5" width="14" height="9" rx="4.5" fill="#e0f2e6"/><path d="M101 55.5l3-3.2l3 3.2" stroke="#17603a" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="97" y="67.5" width="14" height="9" rx="4.5" fill="#f8e3e3"/><path d="M101 70.5l3 3.2l3-3.2" stroke="#a23b3b" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="97" y="85.5" width="14" height="9" rx="4.5" fill="#efeadb"/><path d="M101.5 90h5" stroke="#6b665a" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="112" cy="98" r="19" fill="#fff" fill-opacity=".88" stroke="#17604a" stroke-width="5"/>
+<path d="M103 92Q106 86 113 85" stroke="#17604a" stroke-width="3" opacity=".45" fill="none" stroke-linecap="round"/>
+<path d="M126 112L145 131" stroke="#17604a" stroke-width="8" stroke-linecap="round"/>
+<path d="M105 99l5 5l9-10" stroke="#17604a" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M16 29Q16 38 25 38Q16 38 16 47Q16 38 7 38Q16 38 16 29z" fill="#17604a"/>
+<path d="M140 19Q140 26 147 26Q140 26 140 33Q140 26 133 26Q140 26 140 19z" fill="#17604a" opacity=".7"/>
+</svg>
   <div class="src">출처: GenRank.com</div>
 </div>
