@@ -24,9 +24,11 @@ function Logo({ modelId, label }: { modelId: string; label: string }) {
 }
 
 /**
- * One logo per AI service. A lit logo means that service recommended the brand;
- * a grey, struck-through one means it did not. The state is also in the label,
- * so it does not depend on colour alone.
+ * One logo per AI service, always drawn as it is. Whether that service
+ * recommended the brand is told outside the logo, in a small mark under it: a
+ * check on a green chip, or a cross on a grey one. The logos themselves are never
+ * dimmed, struck through or recoloured, which their owners' guidelines ask for.
+ * The state is also in the label, so it does not depend on colour alone.
  */
 export function AiMarks({ verdicts, captions = true }: { verdicts: Verdict[]; captions?: boolean }) {
   return (
@@ -37,13 +39,13 @@ export function AiMarks({ verdicts, captions = true }: { verdicts: Verdict[]; ca
           <span
             key={v.modelId}
             className={`ai-mark ${v.on ? "on" : "off"}${m.official ? " official" : ""}`}
-            style={v.on ? { color: m.color } : undefined}
             title={v.detail}
           >
-            <span className="ai-logo">
+            <span className="ai-logo" style={m.official ? undefined : { color: m.color }}>
               <Logo modelId={v.modelId} label={v.label} />
             </span>
-            {captions && (m.official ? <small className="ai-badge">{v.on ? "✓ 추천" : "✕ 추천 안 함"}</small> : <small>{m.caption}</small>)}
+            {captions && !m.official && <small>{m.caption}</small>}
+            <i className="ai-chip">{v.on ? "✓" : "✕"}</i>
           </span>
         );
       })}
