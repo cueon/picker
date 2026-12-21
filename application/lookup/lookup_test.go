@@ -31,15 +31,23 @@ type fakeSource struct {
 	rankBody  string
 	gate      chan struct{} // when set, Rankings waits for it
 
-	matrices  atomic.Int32 // Matrix calls
-	matrix    ranking.Matrix
-	matrixErr error
+	matrices   atomic.Int32 // Matrix calls
+	matrix     ranking.Matrix
+	mu         sync.Mutex // guards matrixErr, which a test changes while a warm runs
+	matrixErr  error
+	matrixGate chan struct{} // when set, Matrix waits for it
 }
 
 func (f *fakeSource) Matrix(context.Context, string) (ranking.Matrix, []byte, error) {
 	f.matrices.Add(1)
-	if f.matrixErr != nil {
-		return ranking.Matrix{}, nil, f.matrixErr
+	if f.matrixGate != nil {
+		<-f.matrixGate
+	}
+	f.mu.Lock()
+	err := f.matrixErr
+	f.mu.Unlock()
+	if err != nil {
+		return ranking.Matrix{}, nil, err
 	}
 	raw, _ := json.Marshal(f.matrix)
 	return f.matrix, raw, nil
@@ -152,7 +160,7 @@ func newService(t *testing.T, src *fakeSource, budget int) (*Service, *holder, *
 	store := &fakeStore{saved: map[string]string{}, matrices: map[string][]byte{}}
 	svc := &Service{
 		Source: src, Store: store, States: h, Reloader: &reloader{h: h, store: store, cats: collected},
-		Budget: NewBudget(budget, time.Now), Log: quiet,
+		Budget: NewBudget(budget, time.Now), Log: quiet, WarmRetry: 20 * time.Millisecond,
 	}
 	return svc, h, store
 }
@@ -381,5 +389,82 @@ func TestMatrixFetchIsPartOfTheBudget(t *testing.T) {
 	svc.Category(context.Background(), "vacuums")
 	if src.matrices.Load() != 0 {
 		t.Fatal("no budget, no matrix call")
+	}
+}
+
+func TestStoredMatricesNeverCallTheSource(t *testing.T) {
+	src := &fakeSource{matrix: threeAIMatrix()}
+	svc, _, store := newService(t, src, 10)
+	raw, _ := json.Marshal(threeAIMatrix())
+	store.matrices["vacuums"] = raw
+
+	got := svc.StoredMatrices(context.Background(), []string{"vacuums", "major"})
+	if len(got) != 1 || len(got["vacuums"].Rows) != 2 || src.matrices.Load() != 0 {
+		t.Fatalf("got %d matrices, source calls %d; only the stored one, and no call", len(got), src.matrices.Load())
+	}
+}
+
+func waitFor(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+	for i := 0; i < 200; i++ {
+		if cond() {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("timed out waiting for %s", what)
+}
+
+func TestWarmFetchesOnlyWhatIsMissingAndOnlyOnce(t *testing.T) {
+	src := &fakeSource{matrix: threeAIMatrix()}
+	svc, _, store := newService(t, src, 50)
+	raw, _ := json.Marshal(threeAIMatrix())
+	store.matrices["vacuums"] = raw // already stored
+
+	svc.Warm([]string{"vacuums", "major", "phone"})
+	waitFor(t, "two matrices", func() bool { return src.matrices.Load() == 2 })
+	svc.Warm([]string{"vacuums", "major", "phone"})
+	time.Sleep(100 * time.Millisecond)
+	if n := src.matrices.Load(); n != 2 {
+		t.Fatalf("%d fetches; a stored matrix costs nothing and a second warm finds everything stored", n)
+	}
+}
+
+func TestWarmTriesAgainWhatTheSourceRefusedForTheMinute(t *testing.T) {
+	src := &fakeSource{matrix: threeAIMatrix(), matrixErr: &ranking.LimitError{RetryAfter: time.Second}}
+	svc, _, store := newService(t, src, 50)
+	svc.Warm([]string{"major"})
+	waitFor(t, "the first refused call", func() bool { return src.matrices.Load() >= 1 })
+	src.mu.Lock()
+	src.matrixErr = nil // the minute is over
+	src.mu.Unlock()
+	waitFor(t, "the matrix to be stored on the second round", func() bool {
+		store.mu.Lock()
+		defer store.mu.Unlock()
+		return len(store.matrices) == 1
+	})
+}
+
+func TestASecondWarmWhileOneIsRunningDoesNothing(t *testing.T) {
+	gate := make(chan struct{})
+	src := &fakeSource{matrix: threeAIMatrix(), matrixGate: gate}
+	svc, _, _ := newService(t, src, 50)
+	svc.Warm([]string{"major"})
+	waitFor(t, "the warm to start", func() bool { return src.matrices.Load() == 1 })
+	svc.Warm([]string{"phone"}) // ignored: one is running
+	close(gate)
+	time.Sleep(100 * time.Millisecond)
+	if n := src.matrices.Load(); n != 1 {
+		t.Fatalf("%d matrix calls; the second warm must not start while one runs", n)
+	}
+}
+
+func TestWarmStaysWithinTheBudget(t *testing.T) {
+	src := &fakeSource{matrix: threeAIMatrix()}
+	svc, _, _ := newService(t, src, 1)
+	svc.Warm([]string{"a", "b", "c", "d"})
+	time.Sleep(200 * time.Millisecond)
+	if n := src.matrices.Load(); n != 1 {
+		t.Fatalf("%d fetches with a budget of 1", n)
 	}
 }

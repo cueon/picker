@@ -10,6 +10,7 @@ import (
 
 	"picklist/application/lookup"
 	"picklist/application/snapshot"
+	"picklist/domain/ranking"
 	"picklist/domain/receipt"
 	"picklist/domain/situation"
 )
@@ -26,6 +27,10 @@ type Provider interface{ Current() *snapshot.State }
 type Lookup interface {
 	Search(ctx context.Context, query string) (lookup.SearchResult, error)
 	Category(ctx context.Context, key string) (lookup.Page, error)
+	// StoredMatrices reads what is already stored, without calling the source.
+	StoredMatrices(ctx context.Context, keys []string) map[string]ranking.Matrix
+	// Warm fetches the missing matrices in the background and returns at once.
+	Warm(keys []string)
 }
 
 type Handler struct {
@@ -104,16 +109,46 @@ func (h *Handler) situation(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	for _, sit := range h.Situations {
-		if sit.ID == id {
-			writeCached(w, r, struct {
-				weeks
-				situation.Result
-			}{weeksOf(s), situation.Build(sit, s.Index)}, dataMaxAge)
-			return
+		if sit.ID != id {
+			continue
 		}
+		res := situation.Build(sit, s.Index)
+		maxAge := dataMaxAge
+		if h.Lookup != nil {
+			keys := categoryKeys(sit)
+			res = situation.WithAgreement(res, sit, matrixSet(h.Lookup.StoredMatrices(r.Context(), keys)))
+			if !res.AgreementReady {
+				// Not all there yet: fetch the rest in the background and look again soon.
+				h.Lookup.Warm(keys)
+				maxAge = shortMaxAge
+			}
+		}
+		writeCached(w, r, struct {
+			weeks
+			situation.Result
+		}{weeksOf(s), res}, maxAge)
+		return
 	}
 	writeError(w, http.StatusNotFound, "찾을 수 없는 상황이에요.")
 }
+
+// categoryKeys lists the categories a situation shows, each once.
+func categoryKeys(s situation.Situation) []string {
+	seen := map[string]bool{}
+	var keys []string
+	for _, it := range s.Items {
+		if !seen[it.Category] {
+			seen[it.Category] = true
+			keys = append(keys, it.Category)
+		}
+	}
+	return keys
+}
+
+// matrixSet lets a map of stored matrices answer situation.Matrices.
+type matrixSet map[string]ranking.Matrix
+
+func (m matrixSet) Matrix(key string) (ranking.Matrix, bool) { v, ok := m[key]; return v, ok }
 
 func (h *Handler) search(w http.ResponseWriter, r *http.Request) {
 	q := []rune(r.URL.Query().Get("q"))

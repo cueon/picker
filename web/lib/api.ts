@@ -44,12 +44,22 @@ export type Pick = {
   prevRank?: number;
 };
 export type Favorite = { brandId: string; name: string; count: number };
+export type Highlight = {
+  item: string;
+  brandId: string;
+  name: string;
+  rank: number;
+  count: number;
+  total: number;
+};
+
 export type SituationItem = {
   label: string;
   categoryName?: string;
   service: boolean;
   found: boolean;
   picks: Pick[];
+  agreement?: Record<string, Agreement>;
 };
 export type SituationResult = {
   week: string;
@@ -60,6 +70,10 @@ export type SituationResult = {
   items: SituationItem[];
   found: number;
   favorites: Favorite[];
+  ais?: AI[];
+  unanimous: Highlight[];
+  split: Highlight[];
+  agreementReady: boolean;
 };
 
 /** An answer the server gave on purpose; retrying a 4xx would only get the same answer. */

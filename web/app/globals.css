@@ -251,3 +251,16 @@ footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line);
 .agree-dots i.on { background: var(--accent); border-color: var(--accent); }
 .agree.all .agree-text { color: var(--accent); font-weight: 700; }
 .agree.some .agree-text { color: var(--muted); }
+
+/* 상황 화면: 만장일치와 의견 갈림 */
+.consensus { display: grid; gap: 10px; margin: 12px 0 2px; font-family: var(--sans); }
+.consensus-block { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); }
+.consensus-block.unanimous { background: var(--tint); }
+.consensus-block.split { background: var(--new-bg); border-color: transparent; }
+.consensus-title { font-size: .8rem; font-weight: 800; margin-bottom: 4px; }
+.consensus-block.unanimous .consensus-title { color: var(--accent-strong); }
+.consensus-block.split .consensus-title { color: var(--new-fg); }
+.consensus-block ul { margin: 0; padding: 0; list-style: none; font-size: .88rem; line-height: 1.55; }
+.consensus-block li { color: #1b1913; }
+.agree.compact { margin-left: 32px; margin-bottom: 2px; }
+.agree.compact .agree-dots i { width: 8px; height: 8px; }

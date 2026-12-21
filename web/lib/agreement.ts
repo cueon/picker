@@ -26,3 +26,14 @@ export function dots(ais: AI[], a: Agreement): Dot[] {
     };
   });
 }
+
+/** "6/6" for a compact chip on a pick. */
+export function ratio(a: Agreement): string {
+  return `${a.count}/${a.total}`;
+}
+
+/** One line for a highlighted pick: "청소기: 로보락, AI 6곳 모두 추천". */
+export function highlightText(h: { item: string; name: string; count: number; total: number }): string {
+  const who = h.count === h.total ? `AI ${h.total}곳 모두 추천` : `AI ${h.total}곳 중 ${h.count}곳만 추천`;
+  return `${h.item}: ${h.name}, ${who}`;
+}

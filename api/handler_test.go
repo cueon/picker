@@ -13,6 +13,7 @@ import (
 	"picklist/application/lookup"
 	"picklist/application/snapshot"
 	"picklist/domain/match"
+	"picklist/domain/ranking"
 	"picklist/domain/receipt"
 	"picklist/domain/situation"
 )
@@ -212,6 +213,8 @@ func TestAnswersCarryRankChangesFromTheSourceEvenInTheFirstWeek(t *testing.T) {
 // search and category pages --------------------------------------------
 
 type fakeLookup struct {
+	matrices   map[string]ranking.Matrix // what is "stored"
+	warmed     []string
 	query      string
 	key        string
 	err        error
@@ -222,6 +225,18 @@ func (f *fakeLookup) Search(_ context.Context, q string) (lookup.SearchResult, e
 	f.query = q
 	return lookup.SearchResult{Week: "2026-12-20", Query: q, Categories: []lookup.CategoryHit{{Key: "vacuums", Name: "청소기"}}}, f.err
 }
+
+func (f *fakeLookup) StoredMatrices(_ context.Context, keys []string) map[string]ranking.Matrix {
+	out := map[string]ranking.Matrix{}
+	for _, k := range keys {
+		if m, ok := f.matrices[k]; ok {
+			out[k] = m
+		}
+	}
+	return out
+}
+
+func (f *fakeLookup) Warm(keys []string) { f.warmed = append(f.warmed, keys...) }
 
 func (f *fakeLookup) Category(_ context.Context, key string) (lookup.Page, error) {
 	f.key = key
@@ -289,6 +304,52 @@ func TestSearchAndCategoryAreRateLimitedButStatusIsNot(t *testing.T) {
 
 func TestWithoutLookupTheRoutesDoNotExist(t *testing.T) {
 	if rec, _ := do(t, newServer(testState()), "GET", "/api/search?q=aa", ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("status = %d", rec.Code)
+	}
+}
+
+func TestSituationCarriesAgreementOnceTheMatricesAreStored(t *testing.T) {
+	m := ranking.Matrix{Surfaces: []ranking.Surface{
+		{ModelID: "openai/x", Role: "scored"}, {ModelID: "anthropic/y", Role: "scored"},
+	}, Rows: []ranking.MatrixRow{{Name: "넷플릭스", Cells: []ranking.Cell{
+		{ModelID: "openai/x", Trials: 32, Mentions: 3}, {ModelID: "anthropic/y", Trials: 32, Mentions: 2},
+	}}}}
+	f := &fakeLookup{matrices: map[string]ranking.Matrix{"ott": m}}
+	h := (&Handler{State: fixedState{testState()}, Lookup: f, Situations: []situation.Situation{{
+		ID: "s", Name: "x", Items: []situation.SituationItem{{Label: "영상", Category: "ott"}},
+	}}}).Routes()
+
+	rec := get(t, h, "/api/situations/s")
+	var out struct {
+		AgreementReady bool `json:"agreementReady"`
+		Unanimous      []struct{ Name string }
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &out)
+	if !out.AgreementReady || len(out.Unanimous) != 1 || out.Unanimous[0].Name != "넷플릭스" {
+		t.Fatalf("body = %s", rec.Body)
+	}
+	if len(f.warmed) != 0 || !strings.Contains(rec.Header().Get("Cache-Control"), "max-age=300") {
+		t.Fatalf("everything was stored, so nothing is warmed and the answer is kept: warmed=%v cc=%q", f.warmed, rec.Header().Get("Cache-Control"))
+	}
+}
+
+func TestSituationWarmsMissingMatricesAndIsKeptBrieflyUntilThen(t *testing.T) {
+	f := &fakeLookup{}
+	h := (&Handler{State: fixedState{testState()}, Lookup: f, Situations: []situation.Situation{{
+		ID: "s", Name: "x", Items: []situation.SituationItem{{Label: "영상", Category: "ott"}, {Label: "영화", Category: "movie"}},
+	}}}).Routes()
+
+	rec := get(t, h, "/api/situations/s")
+	if len(f.warmed) != 2 || !strings.Contains(rec.Header().Get("Cache-Control"), "max-age=30") || strings.Contains(rec.Header().Get("Cache-Control"), "max-age=300") {
+		t.Fatalf("warmed=%v cc=%q", f.warmed, rec.Header().Get("Cache-Control"))
+	}
+	if !strings.Contains(rec.Body.String(), `"agreementReady":false`) {
+		t.Fatalf("body = %s", rec.Body)
+	}
+}
+
+func TestSituationWorksWithoutLookup(t *testing.T) {
+	if rec := get(t, newServer(testState()), "/api/situations/move"); rec.Code != 200 {
 		t.Fatalf("status = %d", rec.Code)
 	}
 }

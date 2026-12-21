@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"picklist/domain/index"
+	"picklist/domain/ranking"
 )
 
 type fakeRanker map[string]index.CategoryTop
@@ -84,5 +85,115 @@ func TestNoFavoritesWhenNothingRepeats(t *testing.T) {
 	got := Build(s, r).Favorites
 	if got == nil || len(got) != 0 {
 		t.Fatalf("favorites = %#v, want an empty list (not null) for the JSON consumer", got)
+	}
+}
+
+// agreement ---------------------------------------------------------------
+
+type fakeMatrices map[string]ranking.Matrix
+
+func (f fakeMatrices) Matrix(key string) (ranking.Matrix, bool) { m, ok := f[key]; return m, ok }
+
+// matrixOf builds a matrix with 4 scored AIs; each row says how many of them name the brand.
+func matrixOf(rows map[string]int) ranking.Matrix {
+	m := ranking.Matrix{}
+	ids := []string{"openai/a", "anthropic/b", "google/gemini-c", "serpapi/naver-ai-overview"}
+	for _, id := range ids {
+		m.Surfaces = append(m.Surfaces, ranking.Surface{ModelID: id, Name: id, Role: "scored"})
+	}
+	for name, n := range rows {
+		row := ranking.MatrixRow{Name: name}
+		for i, id := range ids {
+			mentions := 0
+			if i < n {
+				mentions = 3
+			}
+			row.Cells = append(row.Cells, ranking.Cell{ModelID: id, Trials: 32, Mentions: mentions})
+		}
+		m.Rows = append(m.Rows, row)
+	}
+	return m
+}
+
+func agreementFixture() (Situation, Ranker) {
+	r := fakeRanker{
+		"fridge": {Name: "냉장고", Picks: []index.Pick{
+			{Rank: 1, BrandID: "lg", Name: "LG전자"}, {Rank: 2, BrandID: "samsung", Name: "삼성전자"}, {Rank: 3, BrandID: "winia", Name: "위니아"},
+		}},
+		"vacuum": {Name: "청소기", Picks: []index.Pick{
+			{Rank: 1, BrandID: "roborock", Name: "로보락"}, {Rank: 2, BrandID: "dyson", Name: "Dyson"},
+		}},
+	}
+	s := Situation{ID: "s", Items: []SituationItem{{Label: "냉장고", Category: "fridge"}, {Label: "청소기", Category: "vacuum"}}}
+	return s, r
+}
+
+func TestWithAgreementListsUnanimousAndSplitPicks(t *testing.T) {
+	s, r := agreementFixture()
+	got := WithAgreement(Build(s, r), s, fakeMatrices{
+		"fridge": matrixOf(map[string]int{"LG전자": 4, "삼성전자": 3, "위니아": 1}),
+		"vacuum": matrixOf(map[string]int{"로보락": 4, "Dyson": 2}),
+	})
+
+	if !got.AgreementReady || len(got.AIs) != 4 {
+		t.Fatalf("ready=%v ais=%d", got.AgreementReady, len(got.AIs))
+	}
+	if len(got.Unanimous) != 2 || got.Unanimous[0].Name != "LG전자" || got.Unanimous[1].Name != "로보락" {
+		t.Fatalf("unanimous = %+v", got.Unanimous)
+	}
+	// 위니아 (1 of 4) and Dyson (2 of 4) are named by half or fewer; the more divided one comes first.
+	if len(got.Split) != 2 || got.Split[0].Name != "위니아" || got.Split[1].Name != "Dyson" {
+		t.Fatalf("split = %+v", got.Split)
+	}
+	for _, h := range got.Unanimous {
+		if h.Count != h.Total {
+			t.Fatalf("a unanimous pick must have every AI: %+v", h)
+		}
+	}
+	if a := got.Items[0].Agreement["samsung"]; a.Count != 3 || a.Total != 4 {
+		t.Fatalf("a brand that is neither unanimous nor split still has its numbers: %+v", a)
+	}
+}
+
+func TestWithAgreementIsNotReadyUntilEveryMatrixIsKnown(t *testing.T) {
+	s, r := agreementFixture()
+	got := WithAgreement(Build(s, r), s, fakeMatrices{"fridge": matrixOf(map[string]int{"LG전자": 4})})
+	if got.AgreementReady {
+		t.Fatal("the vacuum matrix is missing, so it is not ready")
+	}
+	if len(got.Items[1].Agreement) != 0 || len(got.Unanimous) != 1 {
+		t.Fatalf("what is known is still shown: %+v / %+v", got.Items[1].Agreement, got.Unanimous)
+	}
+}
+
+func TestWithAgreementIgnoresItemsWithoutARankingAndKeepsListsAsArrays(t *testing.T) {
+	s := Situation{ID: "s", Items: []SituationItem{{Label: "없음", Category: "missing"}}}
+	got := WithAgreement(Build(s, fakeRanker{}), s, fakeMatrices{})
+	if !got.AgreementReady {
+		t.Fatal("an item without a ranking cannot wait for a matrix")
+	}
+	if got.Unanimous == nil || got.Split == nil {
+		t.Fatal("lists must be empty arrays, not null, for the JSON consumer")
+	}
+}
+
+func TestWithAgreementCapsTheLists(t *testing.T) {
+	picks := make([]index.Pick, 0, 3)
+	rows := map[string]int{}
+	for i, n := range []string{"가", "나", "다"} {
+		picks = append(picks, index.Pick{Rank: i + 1, BrandID: n, Name: n})
+		rows[n] = 4
+	}
+	r := fakeRanker{}
+	var items []SituationItem
+	ms := fakeMatrices{}
+	for _, k := range []string{"a", "b", "c"} {
+		r[k] = index.CategoryTop{Name: k, Picks: picks}
+		items = append(items, SituationItem{Label: k, Category: k})
+		ms[k] = matrixOf(rows)
+	}
+	s := Situation{Items: items}
+	if got := WithAgreement(Build(s, r), s, ms); len(got.Unanimous) != maxHighlights {
+		t.Fatalf("unanimous = %d, want it capped at %d", len(got.Unanimous), maxHighlights)
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"sort"
 
 	"picklist/domain/index"
+	"picklist/domain/ranking"
 )
 
 // Situation is a life event with a checklist of things to buy.
@@ -39,6 +40,9 @@ type Item struct {
 	Service      bool         `json:"service"`
 	Found        bool         `json:"found"`
 	Picks        []index.Pick `json:"picks"`
+	// Agreement is how far the AI services agree on each pick, keyed by BrandID.
+	// It is only there once the matrix of the item's category is known.
+	Agreement map[string]ranking.Agreement `json:"agreement,omitempty"`
 }
 
 // Favorite is a brand that shows up in the top picks of several items of one
@@ -56,7 +60,31 @@ type Result struct {
 	Items     []Item     `json:"items"`
 	Found     int        `json:"found"` // items that have a ranking this week
 	Favorites []Favorite `json:"favorites"`
+
+	// What the AI services agree and disagree on, once the matrices are known.
+	AIs            []ranking.AI `json:"ais,omitempty"`
+	Unanimous      []Highlight  `json:"unanimous"`
+	Split          []Highlight  `json:"split"`
+	AgreementReady bool         `json:"agreementReady"` // every found item has its matrix
 }
+
+// Highlight is a pick worth pointing out: every AI service recommends it, or
+// only half of them or fewer do although it ranks in the top picks.
+type Highlight struct {
+	Item    string `json:"item"`
+	BrandID string `json:"brandId"`
+	Name    string `json:"name"`
+	Rank    int    `json:"rank"`
+	Count   int    `json:"count"`
+	Total   int    `json:"total"`
+}
+
+// Matrices gives the matrix of a category when it is known.
+type Matrices interface {
+	Matrix(categoryKey string) (ranking.Matrix, bool)
+}
+
+const maxHighlights = 4
 
 const (
 	// minFavoriteItems keeps a single coincidence from being called a favorite.
@@ -126,4 +154,61 @@ func favorites(items []Item) []Favorite {
 		out = append(out, all[i].Favorite)
 	}
 	return out
+}
+
+// WithAgreement adds, to a result built from the same situation, how far the AI
+// services agree on each pick, and lists the unanimous and the split ones. An
+// item whose matrix is not known yet is left as it is and AgreementReady stays
+// false, so the screen can tell "not yet" from "nobody agrees".
+func WithAgreement(res Result, s Situation, m Matrices) Result {
+	res.Unanimous, res.Split = []Highlight{}, []Highlight{}
+	ready := true
+	var unanimous, split []Highlight
+
+	for i := range res.Items {
+		item := &res.Items[i]
+		if !item.Found || i >= len(s.Items) {
+			continue
+		}
+		matrix, ok := m.Matrix(s.Items[i].Category)
+		if !ok {
+			ready = false
+			continue
+		}
+		if res.AIs == nil {
+			res.AIs = matrix.AIs()
+		}
+		item.Agreement = map[string]ranking.Agreement{}
+		for _, p := range item.Picks {
+			a, ok := matrix.For(p.Name)
+			if !ok || a.Total < 2 {
+				continue
+			}
+			item.Agreement[p.BrandID] = a
+			h := Highlight{Item: item.Label, BrandID: p.BrandID, Name: p.Name, Rank: p.Rank, Count: a.Count, Total: a.Total}
+			switch {
+			case a.Count == a.Total:
+				unanimous = append(unanimous, h)
+			case a.Count*2 <= a.Total:
+				split = append(split, h)
+			}
+		}
+	}
+	res.AgreementReady = ready
+
+	// Best ranked first among the unanimous; the most divided first among the split.
+	sort.SliceStable(unanimous, func(i, j int) bool { return unanimous[i].Rank < unanimous[j].Rank })
+	sort.SliceStable(split, func(i, j int) bool { return split[i].Count < split[j].Count })
+	res.Unanimous, res.Split = capped(unanimous), capped(split)
+	return res
+}
+
+func capped(h []Highlight) []Highlight {
+	if h == nil {
+		return []Highlight{}
+	}
+	if len(h) > maxHighlights {
+		h = h[:maxHighlights]
+	}
+	return h
 }

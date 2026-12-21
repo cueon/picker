@@ -6,9 +6,11 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useRef } from "react";
 import { Footer } from "@/components/Footer";
 import { ErrorBox, Loading } from "@/components/StateViews";
+import { AgreementBadge } from "@/components/AgreementBadge";
 import { RankNo } from "@/components/RankNo";
 import { TrendMark } from "@/components/TrendMark";
 import { getSituation } from "@/lib/api";
+import { highlightText } from "@/lib/agreement";
 import { favoriteText } from "@/lib/favorite";
 import { shopHref } from "@/lib/shop";
 import { useLoad } from "@/lib/useLoad";
@@ -54,27 +56,57 @@ function SituationView() {
           </div>
         )}
 
+        {(data.unanimous.length > 0 || data.split.length > 0) && (
+          <div className="consensus">
+            {data.unanimous.length > 0 && (
+              <div className="consensus-block unanimous">
+                <div className="consensus-title">AI가 만장일치로 추천해요</div>
+                <ul>
+                  {data.unanimous.map((h) => (
+                    <li key={h.item + h.brandId}>{highlightText(h)}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {data.split.length > 0 && (
+              <div className="consensus-block split">
+                <div className="consensus-title">AI끼리 의견이 갈려요</div>
+                <ul>
+                  {data.split.map((h) => (
+                    <li key={h.item + h.brandId}>{highlightText(h)}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+
         <hr className="rule" />
         {data.items.map((item) => (
           <div className="item" key={item.label}>
             <div className="item-title">{item.label}</div>
             {item.found ? (
               item.picks.map((p) => (
-                <div className="row pick" key={p.brandId}>
-                  <span>
-                    <RankNo rank={p.rank} />
-                    <Link href={`/brand/?id=${encodeURIComponent(p.brandId)}`}>{p.name}</Link>{" "}
-                    <TrendMark trend={p.trend} rank={p.rank} prevRank={p.prevRank} />
-                  </span>
-                  {!item.service && (
-                    <a
-                      className="shop"
-                      href={shopHref(p.name, item.label)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      사러 가기 ↗
-                    </a>
+                <div className="pickblock" key={p.brandId}>
+                  <div className="row pick">
+                    <span>
+                      <RankNo rank={p.rank} />
+                      <Link href={`/brand/?id=${encodeURIComponent(p.brandId)}`}>{p.name}</Link>{" "}
+                      <TrendMark trend={p.trend} rank={p.rank} prevRank={p.prevRank} />
+                    </span>
+                    {!item.service && (
+                      <a
+                        className="shop"
+                        href={shopHref(p.name, item.label)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        사러 가기 ↗
+                      </a>
+                    )}
+                  </div>
+                  {item.agreement?.[p.brandId] && data.ais && (
+                    <AgreementBadge ais={data.ais} agreement={item.agreement[p.brandId]} compact />
                   )}
                 </div>
               ))
@@ -101,6 +133,11 @@ function SituationView() {
           다른 상황 보기
         </Link>
       </div>
+      {!data.agreementReady && (
+        <p className="hint" role="status">
+          AI별 추천 정보를 모으는 중이에요. 잠시 뒤에 새로고침하면 만장일치와 의견이 갈리는 브랜드가 나와요.
+        </p>
+      )}
       <p className="hint">
         {data.prevWeek
           ? `▲▼는 ${data.prevWeek} 대비 순위 변화예요. `
