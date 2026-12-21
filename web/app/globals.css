@@ -96,7 +96,6 @@ h2 { letter-spacing: -.02em; }
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
   text-decoration: none; overflow: hidden; transition: border-color .15s, transform .1s;
 }
-.card::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--accent); }
 .card::after { content: "→"; position: absolute; right: 18px; top: 50%; transform: translateY(-50%); color: var(--accent); font-size: 1.2rem; }
 .card:hover { border-color: var(--accent); transform: translateY(-1px); }
 .card strong { font-size: 1.08rem; letter-spacing: -.01em; }
