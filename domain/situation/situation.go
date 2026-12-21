@@ -16,6 +16,9 @@ type Situation struct {
 	Name  string          `json:"name"`
 	Desc  string          `json:"desc"`
 	Items []SituationItem `json:"-"`
+	// Keywords are other words people type for this situation ("자취" for
+	// "자취 시작"), so a search finds the situation as well as single things.
+	Keywords []string `json:"-"`
 }
 
 // SituationItem is one thing to buy, backed by one GenRank category.
