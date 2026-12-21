@@ -108,6 +108,28 @@ func TestCategoryListIsStoredPerSnapshotAndReplaced(t *testing.T) {
 	}
 }
 
+func TestMatrixIsStoredPerSnapshotAndCategory(t *testing.T) {
+	s, ctx := open(t)
+	id, _ := s.OpenSnapshot(ctx, "2026-12-20")
+
+	if _, ok, err := s.Matrix(ctx, id, "a"); ok || err != nil {
+		t.Fatalf("nothing stored yet: ok=%v err=%v", ok, err)
+	}
+	if err := s.SaveMatrix(ctx, id, "a", []byte(`{"rows":[1]}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveMatrix(ctx, id, "a", []byte(`{"rows":[2]}`)); err != nil {
+		t.Fatalf("saving again must replace, not fail: %v", err)
+	}
+	raw, ok, err := s.Matrix(ctx, id, "a")
+	if err != nil || !ok || string(raw) != `{"rows": [2]}` {
+		t.Fatalf("stored = %s ok=%v err=%v", raw, ok, err)
+	}
+	if _, ok, _ := s.Matrix(ctx, id, "b"); ok {
+		t.Fatal("another category has its own matrix")
+	}
+}
+
 func TestMigrationsAreRepeatable(t *testing.T) {
 	url := testdb.New(t)
 	ctx := context.Background()

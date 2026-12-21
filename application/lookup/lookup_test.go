@@ -2,6 +2,7 @@ package lookup
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -29,6 +30,19 @@ type fakeSource struct {
 	rankWeek  string // week_start of fetched rankings
 	rankBody  string
 	gate      chan struct{} // when set, Rankings waits for it
+
+	matrices  atomic.Int32 // Matrix calls
+	matrix    ranking.Matrix
+	matrixErr error
+}
+
+func (f *fakeSource) Matrix(context.Context, string) (ranking.Matrix, []byte, error) {
+	f.matrices.Add(1)
+	if f.matrixErr != nil {
+		return ranking.Matrix{}, nil, f.matrixErr
+	}
+	raw, _ := json.Marshal(f.matrix)
+	return f.matrix, raw, nil
 }
 
 func (f *fakeSource) SearchCategories(context.Context, string) ([]ranking.CategoryRef, error) {
@@ -47,9 +61,29 @@ func (f *fakeSource) Rankings(_ context.Context, key string) (ranking.Category, 
 	return ranking.Category{WeekStart: f.rankWeek}, []byte(f.rankBody), nil
 }
 
-type fakeStore struct{ saved map[string]string }
+type fakeStore struct {
+	mu       sync.Mutex // visitors reach the store at the same time
+	saved    map[string]string
+	matrices map[string][]byte
+}
+
+func (s *fakeStore) SaveMatrix(_ context.Context, _ int64, key string, payload []byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.matrices[key] = payload
+	return nil
+}
+
+func (s *fakeStore) Matrix(_ context.Context, _ int64, key string) ([]byte, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, ok := s.matrices[key]
+	return p, ok, nil
+}
 
 func (s *fakeStore) SaveRaw(_ context.Context, _ int64, key string, payload []byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.saved[key] = string(payload)
 	return nil
 }
@@ -115,7 +149,7 @@ func newService(t *testing.T, src *fakeSource, budget int) (*Service, *holder, *
 	st.Directory = directory.New(cats.Categories, map[string][]string{"냉장고": {"major"}})
 
 	h := &holder{s: st}
-	store := &fakeStore{saved: map[string]string{}}
+	store := &fakeStore{saved: map[string]string{}, matrices: map[string][]byte{}}
 	svc := &Service{
 		Source: src, Store: store, States: h, Reloader: &reloader{h: h, store: store, cats: collected},
 		Budget: NewBudget(budget, time.Now), Log: quiet,
@@ -282,5 +316,70 @@ func TestCategoryPageSharesOneDownloadBetweenSimultaneousVisitors(t *testing.T) 
 	wg.Wait()
 	if n := src.rankings.Load(); n != 1 {
 		t.Fatalf("%d downloads for 5 simultaneous visitors, want 1", n)
+	}
+}
+
+// matrix / agreement ----------------------------------------------------
+
+func threeAIMatrix() ranking.Matrix {
+	m := ranking.Matrix{Surfaces: []ranking.Surface{
+		{ModelID: "openai/gpt", Name: "GPT", Role: "scored"},
+		{ModelID: "anthropic/claude", Name: "Claude", Role: "scored"},
+	}}
+	m.Window.ToWeek = week
+	m.Rows = []ranking.MatrixRow{
+		{Name: "Dyson", Cells: []ranking.Cell{{ModelID: "openai/gpt", Trials: 32, Mentions: 5}, {ModelID: "anthropic/claude", Trials: 32, Mentions: 2}}},
+		{Name: "LG전자", Cells: []ranking.Cell{{ModelID: "openai/gpt", Trials: 32, Mentions: 4}, {ModelID: "anthropic/claude", Trials: 32}}},
+	}
+	return m
+}
+
+func TestCategoryPageCarriesAgreementAndFetchesTheMatrixOnce(t *testing.T) {
+	src := &fakeSource{matrix: threeAIMatrix()}
+	svc, _, store := newService(t, src, 10)
+
+	for i := 0; i < 3; i++ {
+		page, err := svc.Category(context.Background(), "vacuums")
+		if err != nil || len(page.AIs) != 2 || page.AIs[0].Label != "ChatGPT" {
+			t.Fatalf("round %d: page=%+v err=%v", i, page, err)
+		}
+		dyson, ok := page.Agreement["dyson"]
+		if !ok || dyson.Count != 2 || dyson.Total != 2 {
+			t.Fatalf("Dyson agreement = %+v ok=%v (keys %v)", dyson, ok, page.Agreement)
+		}
+		if lg := page.Agreement["lg전자"]; lg.Count != 1 {
+			t.Fatalf("Claude never named LG, so the count is 1: %+v", lg)
+		}
+	}
+	if n := src.matrices.Load(); n != 1 || len(store.matrices) != 1 {
+		t.Fatalf("matrix fetched %d times, stored %d; want once and kept for the week", n, len(store.matrices))
+	}
+}
+
+func TestCategoryPageWorksWithoutAMatrix(t *testing.T) {
+	src := &fakeSource{matrixErr: errors.New("boom")}
+	svc, _, _ := newService(t, src, 10)
+	page, err := svc.Category(context.Background(), "vacuums")
+	if err != nil || !page.Complete || len(page.Picks) != 3 || len(page.Agreement) != 0 || len(page.AIs) != 0 {
+		t.Fatalf("a failing matrix must not break the page: page=%+v err=%v", page, err)
+	}
+}
+
+func TestMatrixOfAnotherWeekIsNotUsedOrSaved(t *testing.T) {
+	m := threeAIMatrix()
+	m.Window.ToWeek = "2026-12-27"
+	svc, _, store := newService(t, &fakeSource{matrix: m}, 10)
+	page, _ := svc.Category(context.Background(), "vacuums")
+	if len(page.Agreement) != 0 || len(store.matrices) != 0 {
+		t.Fatalf("agreement=%v stored=%d", page.Agreement, len(store.matrices))
+	}
+}
+
+func TestMatrixFetchIsPartOfTheBudget(t *testing.T) {
+	src := &fakeSource{matrix: threeAIMatrix()}
+	svc, _, _ := newService(t, src, 0)
+	svc.Category(context.Background(), "vacuums")
+	if src.matrices.Load() != 0 {
+		t.Fatal("no budget, no matrix call")
 	}
 }

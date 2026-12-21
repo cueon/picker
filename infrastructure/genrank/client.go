@@ -48,6 +48,30 @@ func Parse(body []byte) (ranking.Category, error) {
 	return out, nil
 }
 
+// Matrix returns the matrix of a category: what each AI service said about the
+// top brands over the last four weeks. It also returns the untouched body.
+func (c *Client) Matrix(ctx context.Context, key string) (ranking.Matrix, []byte, error) {
+	u := fmt.Sprintf("%s/api/v2/categories/%s/matrix?language=ko&limit=%d", c.BaseURL, url.PathEscape(key), matrixRows)
+	body, err := c.get(ctx, u)
+	if err != nil {
+		return ranking.Matrix{}, nil, err
+	}
+	m, err := ParseMatrix(body)
+	return m, body, err
+}
+
+// matrixRows is how many brands one matrix call returns (the API allows 50);
+// the category page shows twenty.
+const matrixRows = 30
+
+func ParseMatrix(body []byte) (ranking.Matrix, error) {
+	var m ranking.Matrix
+	if err := json.Unmarshal(body, &m); err != nil {
+		return ranking.Matrix{}, fmt.Errorf("genrank: parse matrix: %w", err)
+	}
+	return m, nil
+}
+
 // CategoryList returns the raw response of the category list route: every
 // category with its place in the tree and its top three brands. One call.
 func (c *Client) CategoryList(ctx context.Context) ([]byte, error) {

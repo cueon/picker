@@ -108,3 +108,27 @@ func TestSearchCategoriesSendsTheQueryEncoded(t *testing.T) {
 		t.Fatalf("query = %q, want %q", query, want)
 	}
 }
+
+func TestMatrixAsksForTheKoreanIndexAndParses(t *testing.T) {
+	var path, query string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path, query = r.URL.Path, r.URL.RawQuery
+		w.Write([]byte(`{"surfaces":[{"model_id":"openai/gpt-6-luna","name":"GPT","role":"scored","weight":25}],
+		  "rows":[{"id":"a","name":"LG전자","cells":[{"model_id":"openai/gpt-6-luna","trials":32,"mentions":4}]}]}`))
+	}))
+	defer srv.Close()
+
+	m, raw, err := NewClient(srv.URL, "k").Matrix(context.Background(), "major")
+	if err != nil || len(raw) == 0 {
+		t.Fatalf("err=%v raw=%d", err, len(raw))
+	}
+	if path != "/api/v2/categories/major/matrix" || query != "language=ko&limit=30" {
+		t.Fatalf("path=%q query=%q", path, query)
+	}
+	if a, ok := m.For("LG전자"); !ok || a.Count != 1 || a.Cells[0].Trials != 32 {
+		t.Fatalf("agreement = %+v ok=%v", a, ok)
+	}
+	if _, err := ParseMatrix([]byte("not json")); err == nil {
+		t.Fatal("broken JSON must be an error")
+	}
+}
