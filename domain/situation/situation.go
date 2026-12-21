@@ -6,8 +6,8 @@ package situation
 import (
 	"sort"
 
-	"picklist/domain/index"
-	"picklist/domain/ranking"
+	"picker/domain/index"
+	"picker/domain/ranking"
 )
 
 // Situation is a life event with a checklist of things to buy.

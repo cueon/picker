@@ -8,11 +8,11 @@ import (
 	"io/fs"
 	"net/http"
 
-	"picklist/application/lookup"
-	"picklist/application/snapshot"
-	"picklist/domain/ranking"
-	"picklist/domain/receipt"
-	"picklist/domain/situation"
+	"picker/application/lookup"
+	"picker/application/snapshot"
+	"picker/domain/ranking"
+	"picker/domain/receipt"
+	"picker/domain/situation"
 )
 
 const (

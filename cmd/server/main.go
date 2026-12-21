@@ -14,15 +14,15 @@ import (
 	"syscall"
 	"time"
 
-	"picklist/api"
-	"picklist/application/collector"
-	"picklist/application/lookup"
-	"picklist/application/snapshot"
-	"picklist/domain/situation"
-	"picklist/infrastructure/catalog"
-	"picklist/infrastructure/genrank"
-	"picklist/infrastructure/store"
-	"picklist/web"
+	"picker/api"
+	"picker/application/collector"
+	"picker/application/lookup"
+	"picker/application/snapshot"
+	"picker/domain/situation"
+	"picker/infrastructure/catalog"
+	"picker/infrastructure/genrank"
+	"picker/infrastructure/store"
+	"picker/web"
 )
 
 type config struct {

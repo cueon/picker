@@ -11,11 +11,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"picklist/application/collector"
-	"picklist/domain/directory"
-	"picklist/domain/index"
-	"picklist/domain/match"
-	"picklist/domain/ranking"
+	"picker/application/collector"
+	"picker/domain/directory"
+	"picker/domain/index"
+	"picker/domain/match"
+	"picker/domain/ranking"
 )
 
 // State is one snapshot, already indexed. It is never modified after creation.

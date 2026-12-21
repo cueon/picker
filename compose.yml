@@ -3,9 +3,9 @@ services:
   db:
     image: postgres:18
     environment:
-      POSTGRES_USER: picklist
-      POSTGRES_PASSWORD: picklist
-      POSTGRES_DB: picklist
+      POSTGRES_USER: picker
+      POSTGRES_PASSWORD: picker
+      POSTGRES_DB: picker
     ports: ["5432:5432"]
     volumes: [dbdata:/var/lib/postgresql]
 volumes:

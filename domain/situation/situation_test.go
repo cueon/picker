@@ -3,8 +3,8 @@ package situation
 import (
 	"testing"
 
-	"picklist/domain/index"
-	"picklist/domain/ranking"
+	"picker/domain/index"
+	"picker/domain/ranking"
 )
 
 type fakeRanker map[string]index.CategoryTop

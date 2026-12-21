@@ -15,7 +15,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"picklist/infrastructure/genrank"
+	"picker/infrastructure/genrank"
 )
 
 // lastHeaders remembers the headers of the latest response, so the allowance

@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-const module = "picklist/"
+const module = "picker/"
 
 // allowed lists, per top-level folder, the folders it may import from the same
 // module. A folder may always import itself.

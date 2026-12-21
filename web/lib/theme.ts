@@ -1,7 +1,7 @@
 /** How the colours are chosen: follow the device, or force one. */
 export type Theme = "system" | "light" | "dark";
 
-export const THEME_KEY = "picklist-theme";
+export const THEME_KEY = "picker-theme";
 
 export const THEME_LABEL: Record<Theme, string> = { system: "자동", light: "라이트", dark: "다크" };
 

@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"testing"
 
-	"picklist/domain/index"
-	"picklist/domain/match"
+	"picker/domain/index"
+	"picker/domain/match"
 )
 
 func fixtures() (*match.Matcher, *index.Index) {

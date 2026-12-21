@@ -10,12 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"picklist/application/lookup"
-	"picklist/application/snapshot"
-	"picklist/domain/match"
-	"picklist/domain/ranking"
-	"picklist/domain/receipt"
-	"picklist/domain/situation"
+	"picker/application/lookup"
+	"picker/application/snapshot"
+	"picker/domain/match"
+	"picker/domain/ranking"
+	"picker/domain/receipt"
+	"picker/domain/situation"
 )
 
 type fixedState struct{ s *snapshot.State }

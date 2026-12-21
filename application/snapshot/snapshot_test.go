@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"picklist/domain/match"
+	"picker/domain/match"
 )
 
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))

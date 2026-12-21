@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"picklist/domain/ranking"
-	"picklist/domain/situation"
+	"picker/domain/ranking"
+	"picker/domain/situation"
 )
 
 type fakeSource struct {

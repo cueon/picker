@@ -15,7 +15,7 @@ import (
 	"strconv"
 	"time"
 
-	"picklist/domain/ranking"
+	"picker/domain/ranking"
 )
 
 type Client struct {

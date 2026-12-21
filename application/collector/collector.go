@@ -11,7 +11,7 @@ import (
 	"log/slog"
 	"time"
 
-	"picklist/domain/ranking"
+	"picker/domain/ranking"
 )
 
 // Source fetches one category. *genrank.Client implements it.

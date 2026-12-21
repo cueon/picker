@@ -20,7 +20,7 @@ function CategoryView() {
   const { data, error, retryable, retry } = useLoad(() => getCategory(key), key);
 
   async function save() {
-    if (paper.current) await saveReceiptImage(paper.current, `picklist-${key}.png`);
+    if (paper.current) await saveReceiptImage(paper.current, `picker-${key}.png`);
   }
 
   if (!key) return <ErrorBox message="카테고리를 찾지 못했어요." />;

@@ -55,7 +55,7 @@ export function ConsensusCard({
   return (
     <div className="paper sharecard" ref={cardRef} aria-hidden="true">
       <div className="card-head">
-        <span className="card-brand">픽리스트</span>
+        <span className="card-brand">피커</span>
         <span className="card-kind">AI 합의 영수증</span>
       </div>
       <h2>{name} 준비물</h2>

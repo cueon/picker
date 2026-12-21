@@ -3,7 +3,7 @@ package directory
 import (
 	"testing"
 
-	"picklist/domain/ranking"
+	"picker/domain/ranking"
 )
 
 func sample() []ranking.CategoryRef {

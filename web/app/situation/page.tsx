@@ -28,7 +28,7 @@ function SituationView() {
   const [sharing, setSharing] = useState(false);
 
   async function save() {
-    if (paper.current) await saveReceiptImage(paper.current, `picklist-${id}.png`);
+    if (paper.current) await saveReceiptImage(paper.current, `picker-${id}.png`);
   }
 
   async function share() {
@@ -36,7 +36,7 @@ function SituationView() {
     setSharing(true);
     setNote("");
     try {
-      const result = await shareElementImage(card.current, `picklist-${id}-consensus.png`, {
+      const result = await shareElementImage(card.current, `picker-${id}-consensus.png`, {
         title: `${data.name} 준비물, AI 합의 영수증`,
         text: shareText(data.name, data),
         url: window.location.href,

@@ -18,10 +18,10 @@ import (
 
 	"golang.org/x/sync/singleflight"
 
-	"picklist/application/snapshot"
-	"picklist/domain/index"
-	"picklist/domain/match"
-	"picklist/domain/ranking"
+	"picker/application/snapshot"
+	"picker/domain/index"
+	"picker/domain/match"
+	"picker/domain/ranking"
 )
 
 var (
