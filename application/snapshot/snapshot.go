@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"picklist/application/collector"
+	"picklist/domain/directory"
 	"picklist/domain/index"
 	"picklist/domain/match"
 	"picklist/domain/ranking"
@@ -19,10 +20,12 @@ import (
 
 // State is one snapshot, already indexed. It is never modified after creation.
 type State struct {
-	Week     string
-	PrevWeek string // the edition the rank changes compare with; empty if unknown
-	Index    *index.Index
-	Matcher  *match.Matcher
+	SnapshotID int64
+	Week       string // the edition, as its Sunday (YYYY-MM-DD)
+	PrevWeek   string // the edition the rank changes compare with; empty if unknown
+	Index      *index.Index
+	Matcher    *match.Matcher
+	Directory  *directory.Directory // category search; empty until a category list is stored
 }
 
 // NewState parses the raw responses of one snapshot and builds the index. A
@@ -69,6 +72,8 @@ type Info struct {
 // Source is the storage the loader and refresher read from.
 type Source interface {
 	LatestDone(ctx context.Context) (Info, bool, error)
+	// Categories is the stored category list of a snapshot, if it has one.
+	Categories(ctx context.Context, snapshotID int64) ([]byte, bool, error)
 	Payloads(ctx context.Context, snapshotID int64) (map[string][]byte, error)
 }
 
@@ -82,6 +87,7 @@ type Runner interface {
 type Refresher struct {
 	Source  Source
 	Aliases match.Aliases
+	Terms   map[string][]string // data/terms.yml: words that point at categories
 	Holder  *Holder
 	Runner  Runner
 	Slugs   func(context.Context) []string
@@ -104,9 +110,35 @@ func (r *Refresher) Reload(ctx context.Context) error {
 	for _, msg := range skipped {
 		r.Log.Warn("payload skipped", "detail", msg)
 	}
+	state.SnapshotID = info.ID
+	state.Directory = r.directory(ctx, info.ID)
 	r.Holder.Set(state)
 	r.Log.Info("snapshot loaded", "week", info.Week, "brands", state.Index.Len(), "categories", state.Index.Categories())
 	return nil
+}
+
+// directory builds the category search from the stored list. A missing or
+// unreadable list leaves search with the term list only; it never blocks serving.
+func (r *Refresher) directory(ctx context.Context, snapshotID int64) *directory.Directory {
+	var cats []ranking.CategoryRef
+	raw, ok, err := r.Source.Categories(ctx, snapshotID)
+	switch {
+	case err != nil:
+		r.Log.Warn("category list unreadable", "err", err)
+	case !ok:
+		r.Log.Warn("no category list stored for this snapshot; search is limited")
+	default:
+		var list ranking.CategoryList
+		if err := json.Unmarshal(raw, &list); err != nil {
+			r.Log.Warn("category list unparsable", "err", err)
+		}
+		cats = list.Categories
+	}
+	d := directory.New(cats, r.Terms)
+	for _, term := range d.Skipped() {
+		r.Log.Warn("term points at a category that is not searchable", "term", term)
+	}
+	return d
 }
 
 // Check collects a new snapshot when the newest finished one is from an

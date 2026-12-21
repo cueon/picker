@@ -16,6 +16,15 @@ import (
 type fakeSource struct {
 	calls   map[string]int
 	failure map[string][]error // errors to return, in order, before succeeding
+	listErr error              // returned by CategoryList
+}
+
+func (f *fakeSource) CategoryList(context.Context) ([]byte, error) {
+	f.calls["<list>"]++
+	if f.listErr != nil {
+		return nil, f.listErr
+	}
+	return []byte(`{"categories":[]}`), nil
 }
 
 func (f *fakeSource) Rankings(_ context.Context, slug string) (ranking.Category, []byte, error) {
@@ -28,8 +37,14 @@ func (f *fakeSource) Rankings(_ context.Context, slug string) (ranking.Category,
 }
 
 type fakeStore struct {
-	saved    map[string]bool
-	finished int
+	saved      map[string]bool
+	finished   int
+	categories int // category lists saved
+}
+
+func (s *fakeStore) SaveCategories(context.Context, int64, []byte) error {
+	s.categories++
+	return nil
 }
 
 func (s *fakeStore) OpenSnapshot(context.Context, string) (int64, error) { return 1, nil }
@@ -194,5 +209,36 @@ func TestSituationSlugsDedupesAndAppendsExtra(t *testing.T) {
 	got := SituationSlugs(situations, []string{"c", "d"})
 	if want := "a b c d"; strings.Join(got, " ") != want {
 		t.Fatalf("got %v, want %s", got, want)
+	}
+}
+
+func TestRunSavesTheCategoryListOnce(t *testing.T) {
+	src := &fakeSource{calls: map[string]int{}}
+	st := &fakeStore{saved: map[string]bool{}}
+	if _, err := newCollector(src, st).Run(context.Background(), "2026-12-20", []string{"a", "b"}); err != nil {
+		t.Fatal(err)
+	}
+	if st.categories != 1 || src.calls["<list>"] != 1 {
+		t.Fatalf("category list saved %d times, fetched %d times; want once", st.categories, src.calls["<list>"])
+	}
+}
+
+func TestRunGoesOnWhenTheCategoryListFails(t *testing.T) {
+	src := &fakeSource{calls: map[string]int{}, listErr: errors.New("boom")}
+	st := &fakeStore{saved: map[string]bool{}}
+	if _, err := newCollector(src, st).Run(context.Background(), "2026-12-20", []string{"a", "b"}); err != nil {
+		t.Fatalf("search is optional, the rankings must still be collected: %v", err)
+	}
+	if len(st.saved) != 2 || st.categories != 0 {
+		t.Fatalf("saved=%d lists=%d", len(st.saved), st.categories)
+	}
+}
+
+func TestRunStopsWhenTheQuotaIsGoneAtTheCategoryList(t *testing.T) {
+	src := &fakeSource{calls: map[string]int{}, listErr: &ranking.LimitError{Quota: true, RetryAfter: time.Hour}}
+	st := &fakeStore{saved: map[string]bool{}}
+	_, err := newCollector(src, st).Run(context.Background(), "2026-12-20", []string{"a"})
+	if !errors.Is(err, ranking.ErrQuotaExceeded) || src.calls["a"] != 0 {
+		t.Fatalf("err=%v calls=%v; no ranking may be asked once the quota is gone", err, src.calls)
 	}
 }
