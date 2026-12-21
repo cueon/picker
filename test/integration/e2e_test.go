@@ -35,7 +35,7 @@ type fakeGenRank struct {
 func newFakeGenRank(t *testing.T, key string) *fakeGenRank {
 	f := &fakeGenRank{}
 	data := map[string]string{
-		"ott":   `{"category":{"key":"ott","name_ko":"영상 스트리밍 앱"},"week_start":"2026-12-13","rankings":[{"rank":1,"name":"넷플릭스"},{"rank":2,"name":"TVING"},{"rank":3,"name":"쿠팡플레이"}]}`,
+		"ott":   `{"category":{"key":"ott","name_ko":"영상 스트리밍 앱"},"week_start":"2026-12-13","previous_week":"2026-12-06","rankings":[{"rank":1,"name":"넷플릭스","previous_rank":2},{"rank":2,"name":"TVING","previous_rank":1},{"rank":3,"name":"쿠팡플레이"}]}`,
 		"movie": `{"category":{"key":"movie","name_ko":"영화 앱"},"rankings":[{"rank":1,"name":"넷플릭스"},{"rank":2,"name":"TVING"}]}`,
 		"phone": `{"category":{"key":"phone","name_ko":"스마트폰"},"rankings":[{"rank":1,"name":"삼성전자"},{"rank":2,"name":"Apple"}]}`,
 	}
@@ -152,6 +152,10 @@ func TestFullPipeline(t *testing.T) {
 	if code != 200 || sit["found"].(float64) != 1 || picks[0].(map[string]any)["name"] != "넷플릭스" {
 		t.Fatalf("situation = %v", sit)
 	}
+	// The source's own previous_rank is enough: the first stored week already shows changes.
+	if first := picks[0].(map[string]any); first["trend"] != "up" || sit["prevWeek"] != "2026-12-06" {
+		t.Fatalf("first pick = %v, prevWeek = %v", first, sit["prevWeek"])
+	}
 }
 
 func TestSameWeekIsNotCollectedTwice(t *testing.T) {
@@ -205,16 +209,6 @@ func TestNextWeekFailureKeepsServingLastWeek(t *testing.T) {
 	e.refresher.Check(ctx)
 	if s := e.holder.Current(); s == nil || s.Week != "2026-W52" {
 		t.Fatalf("after recovery the new week must be served, got %+v", s)
-	}
-
-	// Two finished weeks are stored, so the answers now carry the comparison.
-	if _, st := e.get(t, "/api/status"); st["prevWeek"] != "2026-W51" {
-		t.Fatalf("status = %v, want prevWeek 2026-W51", st)
-	}
-	_, sit := e.get(t, "/api/situations/s")
-	pick := sit["items"].([]any)[0].(map[string]any)["picks"].([]any)[0].(map[string]any)
-	if sit["prevWeek"] != "2026-W51" || pick["trend"] != "same" {
-		t.Fatalf("situation = %v, want prevWeek and a same trend", sit)
 	}
 }
 

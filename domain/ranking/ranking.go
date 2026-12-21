@@ -69,6 +69,46 @@ func categoryName(raw json.RawMessage) (string, error) {
 	return object.Key, nil
 }
 
+// Trend is how a rank moved since the previous edition. It is empty when
+// there is nothing to compare with.
+type Trend string
+
+const (
+	TrendUp   Trend = "up"
+	TrendDown Trend = "down"
+	TrendSame Trend = "same"
+	TrendNew  Trend = "new" // not ranked in this category before
+)
+
+// TrendOf compares an entry with its previous edition. When no entry of the
+// category has a previous rank the whole category is not comparable (a new
+// category or a methodology break), and a missing previous rank must not be
+// read as "new".
+func (c Category) TrendOf(e Entry) Trend {
+	if !c.comparable() {
+		return ""
+	}
+	switch {
+	case e.PreviousRank == nil:
+		return TrendNew
+	case e.Rank < *e.PreviousRank:
+		return TrendUp
+	case e.Rank > *e.PreviousRank:
+		return TrendDown
+	default:
+		return TrendSame
+	}
+}
+
+func (c Category) comparable() bool {
+	for _, e := range c.Entries {
+		if e.PreviousRank != nil {
+			return true
+		}
+	}
+	return false
+}
+
 // CategoryRef names a category without its ranking.
 type CategoryRef struct {
 	Slug string

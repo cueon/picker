@@ -85,26 +85,6 @@ func TestLatestDoneIgnoresUnfinished(t *testing.T) {
 	}
 }
 
-func TestPreviousDoneIsTheFinishedSnapshotBefore(t *testing.T) {
-	s, ctx := open(t)
-	first, _ := s.OpenSnapshot(ctx, "2026-W50")
-	_ = s.FinishSnapshot(ctx, first, 1)
-
-	if _, ok, err := s.PreviousDone(ctx, first); ok || err != nil {
-		t.Fatalf("the first snapshot has no previous: ok=%v err=%v", ok, err)
-	}
-
-	second, _ := s.OpenSnapshot(ctx, "2026-W51")
-	_ = s.FinishSnapshot(ctx, second, 1)
-	third, _ := s.OpenSnapshot(ctx, "2026-W52") // still running, must not count
-	_ = third
-
-	info, ok, err := s.PreviousDone(ctx, second)
-	if err != nil || !ok || info.ID != first || info.Week != "2026-W50" {
-		t.Fatalf("previous of second = %+v ok=%v err=%v, want snapshot %d", info, ok, err, first)
-	}
-}
-
 func TestMigrationsAreRepeatable(t *testing.T) {
 	url := testdb.New(t)
 	ctx := context.Background()

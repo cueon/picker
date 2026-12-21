@@ -1,8 +1,10 @@
 // Command probe checks a GenRank API key and prints what the API returns, so
-// the response shape can be confirmed before the first collection. Bodies are
-// saved to probe-out/ (git-ignored) for offline work.
+// the response shape and the key's allowance can be confirmed before the first
+// collection. The ranking body is saved to probe-out/ (git-ignored).
 //
-//	GENRANK_API_KEY=... go run ./cmd/probe [slug]
+//	GENRANK_API_KEY=... go run ./cmd/probe [category-key]
+//
+// It makes two calls, so it is cheap against the daily quota.
 package main
 
 import (
@@ -11,11 +13,25 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"picklist/infrastructure/genrank"
 )
+
+// lastHeaders remembers the headers of the latest response, so the allowance
+// can be read without spending a call on it.
+type lastHeaders struct {
+	next http.RoundTripper
+	h    http.Header
+}
+
+func (l *lastHeaders) RoundTrip(r *http.Request) (*http.Response, error) {
+	resp, err := l.next.RoundTrip(r)
+	if err == nil {
+		l.h = resp.Header
+	}
+	return resp, err
+}
 
 func main() {
 	key := os.Getenv("GENRANK_API_KEY")
@@ -27,55 +43,41 @@ func main() {
 	if base == "" {
 		base = "https://www.genrank.com"
 	}
-	slug := "services-restaurant-brands"
+	category := "services-restaurant-brands"
 	if len(os.Args) > 1 {
-		slug = os.Args[1]
+		category = os.Args[1]
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	c := genrank.NewClient(base, key)
-	_ = os.MkdirAll("probe-out", 0o755)
 
-	fmt.Println("== 1. category list")
+	c := genrank.NewClient(base, key)
+	seen := &lastHeaders{next: http.DefaultTransport}
+	c.HTTP.Transport = seen
+
+	fmt.Println("== 1. categories")
 	cats, err := c.Categories(ctx)
 	if err != nil {
-		fmt.Println("  not available:", err)
-		fmt.Println("  -> put slugs in data/categories.txt")
-	} else {
-		fmt.Printf("  %d categories, first: %s\n", len(cats), cats[0].Slug)
+		fail(err)
 	}
+	fmt.Printf("   %d in the list\n", len(cats))
 
-	fmt.Printf("== 2. rankings for %q\n", slug)
-	parsed, raw, err := c.Rankings(ctx, slug)
+	fmt.Printf("== 2. rankings for %q\n", category)
+	parsed, raw, err := c.Rankings(ctx, category)
 	if err != nil {
-		fmt.Println("  failed:", err)
-		os.Exit(1)
+		fail(err)
 	}
-	_ = os.WriteFile(filepath.Join("probe-out", slug+".json"), raw, 0o644)
-	fmt.Printf("  category=%q entries=%d bytes=%d\n", parsed.Name, len(parsed.Entries), len(raw))
-	fmt.Println("  body:", truncate(string(raw), 600))
+	_ = os.MkdirAll("probe-out", 0o755)
+	_ = os.WriteFile(filepath.Join("probe-out", category+".json"), raw, 0o644)
+	fmt.Printf("   %q, week %s (compared with %s), %d rows\n", parsed.Name, parsed.WeekStart, parsed.PreviousWeek, len(parsed.Entries))
+	for _, e := range parsed.Entries[:min(3, len(parsed.Entries))] {
+		fmt.Printf("   %d. %s (%s)\n", e.Rank, e.Name, parsed.TrendOf(e))
+	}
 
-	fmt.Println("== 3. rate-limit headers")
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/v2/categories/"+slug+"/rankings?language=ko", nil)
-	req.Header.Set("Authorization", "Bearer "+key)
-	if resp, err := http.DefaultClient.Do(req); err == nil {
-		defer resp.Body.Close()
-		found := false
-		for k, v := range resp.Header {
-			if kl := strings.ToLower(k); strings.Contains(kl, "ratelimit") || strings.Contains(kl, "retry") || strings.Contains(kl, "limit") {
-				fmt.Printf("  %s: %s\n", k, strings.Join(v, ","))
-				found = true
-			}
-		}
-		if !found {
-			fmt.Println("  (none)")
-		}
-	}
+	fmt.Printf("== allowance: %s calls a minute, %s left today, %s left this month\n",
+		seen.h.Get("X-RateLimit-Limit"), seen.h.Get("X-Quota-Remaining"), seen.h.Get("X-Quota-Month-Remaining"))
 }
 
-func truncate(s string, n int) string {
-	if r := []rune(s); len(r) > n {
-		return string(r[:n]) + "…"
-	}
-	return s
+func fail(err error) {
+	fmt.Println("   failed:", err)
+	os.Exit(1)
 }

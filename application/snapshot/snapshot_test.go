@@ -20,21 +20,10 @@ type fakeSource struct {
 	ok       bool
 	payloads map[string][]byte
 	err      error
-
-	prev         Info // the snapshot before info, when prevOK is set
-	prevOK       bool
-	prevPayloads map[string][]byte
-	prevErr      error
 }
 
 func (f *fakeSource) LatestDone(context.Context) (Info, bool, error) { return f.info, f.ok, f.err }
-func (f *fakeSource) PreviousDone(context.Context, int64) (Info, bool, error) {
-	return f.prev, f.prevOK, f.prevErr
-}
-func (f *fakeSource) Payloads(_ context.Context, id int64) (map[string][]byte, error) {
-	if f.prevOK && id == f.prev.ID {
-		return f.prevPayloads, nil
-	}
+func (f *fakeSource) Payloads(context.Context, int64) (map[string][]byte, error) {
 	return f.payloads, nil
 }
 
@@ -147,54 +136,25 @@ func TestCheckSurvivesStorageError(t *testing.T) {
 	}
 }
 
-func TestReloadMarksRankChangesAgainstPreviousSnapshot(t *testing.T) {
-	// Last week TVING led; this week Netflix does.
-	lastWeek := `{"category":"영상 스트리밍 앱","rankings":[{"rank":1,"name":"TVING"},{"rank":2,"name":"넷플릭스"}]}`
-	src := &fakeSource{
-		info: Info{ID: 2, Week: "2026-W51"}, ok: true, payloads: map[string][]byte{"ott": []byte(ott)},
-		prev: Info{ID: 1, Week: "2026-W50"}, prevOK: true, prevPayloads: map[string][]byte{"ott": []byte(lastWeek)},
-	}
-	r := newRefresher(src, &fakeRunner{})
-	if err := r.Reload(context.Background()); err != nil {
-		t.Fatal(err)
-	}
+func TestNewStateReadsRankChangesFromTheResponses(t *testing.T) {
+	payload := `{"category":{"key":"ott","name_ko":"영상 스트리밍 앱"},"week_start":"2026-12-20","previous_week":"2026-12-13",
+		"rankings":[{"rank":1,"name":"넷플릭스","previous_rank":2},{"rank":2,"name":"TVING","previous_rank":1},{"rank":3,"name":"왓챠"}]}`
+	s, _ := NewState("2026-12-20", map[string][]byte{"ott": []byte(payload)}, nil)
 
-	s := r.Holder.Current()
-	if s.PrevWeek != "2026-W50" {
+	if s.PrevWeek != "2026-12-13" {
 		t.Fatalf("PrevWeek = %q", s.PrevWeek)
 	}
-	top, _ := s.Index.Top("ott", 2)
-	if top.Picks[0].Name != "넷플릭스" || top.Picks[0].Trend != "up" || top.Picks[0].PrevRank != 2 {
-		t.Fatalf("first pick = %+v", top.Picks[0])
-	}
-	if top.Picks[1].Trend != "down" {
-		t.Fatalf("second pick = %+v", top.Picks[1])
+	top, _ := s.Index.Top("ott", 3)
+	got := []string{string(top.Picks[0].Trend), string(top.Picks[1].Trend), string(top.Picks[2].Trend)}
+	if got[0] != "up" || got[1] != "down" || got[2] != "new" || top.Picks[0].PrevRank != 2 {
+		t.Fatalf("trends = %v prev = %d", got, top.Picks[0].PrevRank)
 	}
 }
 
-func TestReloadWithoutPreviousSnapshotShowsNoChanges(t *testing.T) {
-	src := &fakeSource{info: Info{ID: 1, Week: "2026-W51"}, ok: true, payloads: map[string][]byte{"ott": []byte(ott)}}
-	r := newRefresher(src, &fakeRunner{})
-	if err := r.Reload(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	s := r.Holder.Current()
+func TestNewStateShowsNoChangesForACategoryWithNothingToCompare(t *testing.T) {
+	s, _ := NewState("w", map[string][]byte{"ott": []byte(ott)}, nil) // old shape: no previous ranks
 	top, _ := s.Index.Top("ott", 2)
 	if s.PrevWeek != "" || top.Picks[0].Trend != "" {
-		t.Fatalf("first week must have no changes: prevWeek=%q pick=%+v", s.PrevWeek, top.Picks[0])
-	}
-}
-
-func TestReloadStillServesWhenPreviousSnapshotFails(t *testing.T) {
-	src := &fakeSource{
-		info: Info{ID: 2, Week: "2026-W51"}, ok: true, payloads: map[string][]byte{"ott": []byte(ott)},
-		prevErr: errors.New("db hiccup"),
-	}
-	r := newRefresher(src, &fakeRunner{})
-	if err := r.Reload(context.Background()); err != nil {
-		t.Fatalf("history must be optional, got %v", err)
-	}
-	if r.Holder.Current() == nil {
-		t.Fatal("the snapshot must still be served")
+		t.Fatalf("PrevWeek=%q trend=%q, want none", s.PrevWeek, top.Picks[0].Trend)
 	}
 }
