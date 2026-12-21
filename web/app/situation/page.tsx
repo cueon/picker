@@ -189,7 +189,12 @@ function SituationView() {
         />
       )}
       {data.topic && (
-        <p className="hint">&ldquo;{data.name}&rdquo;와 관련된 물건을 검색어로 즉석에서 골랐어요. 미리 정해 둔 상황이 아니라서 항목이 다를 수 있어요.</p>
+        <p className="hint">
+          {data.basis === "questions"
+            ? `AI에게 던진 질문 중 "${data.name}" 관련 질문의 카테고리를 모았어요. `
+            : `"${data.name}"와 관련된 물건을 검색어로 즉석에서 골랐어요. `}
+          미리 정해 둔 상황이 아니라서 항목이 다를 수 있어요.
+        </p>
       )}
       {!data.agreementReady && (
         <p className="hint" role="status">

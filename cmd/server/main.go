@@ -17,6 +17,7 @@ import (
 	"picker/api"
 	"picker/application/collector"
 	"picker/application/lookup"
+	"picker/application/questionsync"
 	"picker/application/snapshot"
 	"picker/domain/situation"
 	"picker/infrastructure/catalog"
@@ -38,6 +39,10 @@ type config struct {
 	LookupBudget int
 	// SearchPerMinute limits each visitor's searches and category pages.
 	SearchPerMinute int
+	// QuestionGap is the pause between two downloads of a category's questions;
+	// QuestionStartDelay lets the weekly collection go first after a start.
+	QuestionGap        time.Duration
+	QuestionStartDelay time.Duration
 }
 
 func loadConfig() config {
@@ -51,6 +56,9 @@ func loadConfig() config {
 		CheckInterval:   duration("COLLECT_CHECK_INTERVAL", time.Hour),
 		LookupBudget:    number("LOOKUP_DAILY_BUDGET", 150),
 		SearchPerMinute: number("SEARCH_PER_MINUTE", 30),
+
+		QuestionGap:        duration("QUESTIONS_CALL_INTERVAL", 4*time.Second), // about 15 a minute, under the key's 30
+		QuestionStartDelay: duration("QUESTIONS_START_DELAY", 5*time.Minute),
 	}
 }
 
@@ -107,7 +115,17 @@ func run(log *slog.Logger) error {
 		WarmGap: 3 * time.Second, WarmRetry: 30 * time.Second,
 		Situations: situations,
 	}
+	// The questions asked about each category let a search find a situation ("원룸", "신생아").
+	// What is stored is used at once; downloading the rest needs the key.
+	questions := &questionsync.Syncer{
+		States: holder, Store: st, Log: log,
+		Gap: cfg.QuestionGap, MaxAge: 30 * 24 * time.Hour, MaxPerRun: 250,
+	}
+	search.Questions = questions
 	if cfg.APIKey == "" {
+		if err := questions.Load(ctx); err != nil {
+			log.Warn("stored questions not loaded", "err", err)
+		}
 		log.Warn("GENRANK_API_KEY not set: serving stored data only")
 	} else {
 		client := genrank.NewClient(cfg.APIBase, cfg.APIKey)
@@ -122,6 +140,8 @@ func run(log *slog.Logger) error {
 		refresher.Slugs = func(context.Context) []string { return slugs }
 		go refresher.Run(ctx)
 		go warmSituations(ctx, search, situations, cfg.CheckInterval)
+		questions.Source = client
+		go questions.Run(ctx, cfg.QuestionStartDelay, 6*time.Hour)
 	}
 
 	webFS, err := fs.Sub(web.Out, "out")
