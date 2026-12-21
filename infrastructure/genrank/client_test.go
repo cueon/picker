@@ -67,40 +67,44 @@ func TestRateLimitedAndServerErrors(t *testing.T) {
 	}
 }
 
-func TestParseCategoriesShapes(t *testing.T) {
-	cases := map[string]string{
-		"배열":         `[{"slug":"a","name":"A"},{"slug":"b"}]`,
-		"categories": `{"categories":[{"slug":"a","name":"A"},{"slug":"b"}]}`,
-		"v2 key":     `{"meta":{"total":2},"categories":[{"key":"a","name_ko":"A"},{"key":"b"}]}`,
-		"data와 id":   `{"data":[{"id":"a"},{"id":"b"}]}`,
-		"중복 제거":      `[{"slug":"a"},{"slug":"a"},{"slug":"b"}]`,
+const categoriesBody = `{"meta":{"api_version":"v2"},"total":3,"categories":[
+  {"key":"products","name_ko":"제품","level":1,"parent_key":null,"brands":9000,"leaders":[]},
+  {"key":"products-home-vacuums","name_ko":"청소기 및 로봇청소기","level":3,"parent_key":"products-home","brands":427,
+   "leaders":[{"id":"a","slug":"dyson","name":"Dyson","score":98.5},{"id":"b","slug":"lg","name":"LG전자","score":90.1}],
+   "match":{"kind":"name","score":0.8}}]}`
+
+func TestParseCategories(t *testing.T) {
+	got, err := ParseCategories([]byte(categoriesBody))
+	if err != nil || len(got) != 2 {
+		t.Fatalf("got %+v err=%v", got, err)
 	}
-	for name, body := range cases {
-		t.Run(name, func(t *testing.T) {
-			got, err := ParseCategories([]byte(body))
-			if err != nil || len(got) != 2 || got[0].Slug != "a" || got[1].Slug != "b" {
-				t.Fatalf("got %+v err=%v", got, err)
-			}
-		})
+	if got[0].Key != "products" || got[0].Parent != "" || got[0].Level != 1 {
+		t.Fatalf("root = %+v", got[0])
 	}
-	for _, bad := range []string{`{}`, `[]`, `not json`, `[1,2]`} {
-		if _, err := ParseCategories([]byte(bad)); err == nil {
-			t.Fatalf("%q must be rejected", bad)
-		}
+	v := got[1]
+	if v.Key != "products-home-vacuums" || v.Name != "청소기 및 로봇청소기" || v.Parent != "products-home" || v.Brands != 427 {
+		t.Fatalf("category = %+v", v)
+	}
+	if len(v.Leaders) != 2 || v.Leaders[0].Name != "Dyson" || v.Leaders[0].Score != 98.5 {
+		t.Fatalf("leaders = %+v", v.Leaders)
+	}
+	if _, err := ParseCategories([]byte("not json")); err == nil {
+		t.Fatal("broken JSON must be an error")
 	}
 }
 
-func TestCategoriesFallsBackToSecondPath(t *testing.T) {
+func TestSearchCategoriesSendsTheQueryEncoded(t *testing.T) {
+	var query string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.RawQuery != "" {
-			http.NotFound(w, r)
-			return
-		}
-		w.Write([]byte(`[{"slug":"a"}]`))
+		query = r.URL.RawQuery
+		w.Write([]byte(categoriesBody))
 	}))
 	defer srv.Close()
-	got, err := NewClient(srv.URL, "k").Categories(context.Background())
-	if err != nil || len(got) != 1 {
+	got, err := NewClient(srv.URL, "k").SearchCategories(context.Background(), "냉장고 & 세탁기")
+	if err != nil || len(got) != 2 {
 		t.Fatalf("got %+v err=%v", got, err)
+	}
+	if want := "language=ko&limit=6&q=%EB%83%89%EC%9E%A5%EA%B3%A0+%26+%EC%84%B8%ED%83%81%EA%B8%B0"; query != want {
+		t.Fatalf("query = %q, want %q", query, want)
 	}
 }

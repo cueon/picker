@@ -17,6 +17,8 @@ import (
 // Source fetches one category. *genrank.Client implements it.
 type Source interface {
 	Rankings(ctx context.Context, slug string) (ranking.Category, []byte, error)
+	// CategoryList is the raw category list: the tree with each top three.
+	CategoryList(ctx context.Context) ([]byte, error)
 }
 
 // Store is what the collector needs to persist a snapshot.
@@ -26,6 +28,7 @@ type Store interface {
 	// Collected lists the slugs already saved for the snapshot.
 	Collected(ctx context.Context, snapshotID int64) (map[string]bool, error)
 	SaveRaw(ctx context.Context, snapshotID int64, slug string, payload []byte) error
+	SaveCategories(ctx context.Context, snapshotID int64, payload []byte) error
 	FinishSnapshot(ctx context.Context, snapshotID int64, categories int) error
 }
 
@@ -62,6 +65,10 @@ func (c *Collector) Run(ctx context.Context, week string, slugs []string) (int64
 	done, err := c.Store.Collected(ctx, id)
 	if err != nil {
 		return 0, fmt.Errorf("list collected: %w", err)
+	}
+
+	if err := c.saveCategoryListForRun(ctx, id); err != nil {
+		return id, err
 	}
 
 	pending := slugs
@@ -107,6 +114,33 @@ func (c *Collector) Run(ctx context.Context, week string, slugs []string) (int64
 	}
 	c.Log.Info("snapshot finished", "week", week, "categories", len(done), "missing", len(pending))
 	return id, nil
+}
+
+// SaveCategoryList fetches the category list that search is built on and
+// stores it with the snapshot. Run does it for every new snapshot; the
+// refresher calls it for a snapshot that was collected before search existed.
+func (c *Collector) SaveCategoryList(ctx context.Context, snapshotID int64) error {
+	raw, err := c.Source.CategoryList(ctx)
+	if err != nil {
+		return err
+	}
+	return c.Store.SaveCategories(ctx, snapshotID, raw)
+}
+
+// saveCategoryListForRun is the Run step. Search is a nicety next to the
+// rankings, so a failure is logged and the run goes on; only a used-up quota
+// stops it, because nothing would work anyway.
+func (c *Collector) saveCategoryListForRun(ctx context.Context, snapshotID int64) error {
+	err := c.SaveCategoryList(ctx, snapshotID)
+	switch {
+	case err == nil:
+		return sleep(ctx, c.Interval)
+	case errors.Is(err, ranking.ErrQuotaExceeded):
+		return fmt.Errorf("category list: %w", err)
+	default:
+		c.Log.Warn("category list not saved; search will be limited", "err", err)
+		return nil
+	}
 }
 
 func (c *Collector) fetchOne(ctx context.Context, snapshotID int64, slug string) error {

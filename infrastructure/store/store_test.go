@@ -85,6 +85,29 @@ func TestLatestDoneIgnoresUnfinished(t *testing.T) {
 	}
 }
 
+func TestCategoryListIsStoredPerSnapshotAndReplaced(t *testing.T) {
+	s, ctx := open(t)
+	id, _ := s.OpenSnapshot(ctx, "2026-12-20")
+
+	if _, ok, err := s.Categories(ctx, id); ok || err != nil {
+		t.Fatalf("nothing stored yet: ok=%v err=%v", ok, err)
+	}
+	if err := s.SaveCategories(ctx, id, []byte(`{"categories":[{"key":"a"}]}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveCategories(ctx, id, []byte(`{"categories":[{"key":"b"}]}`)); err != nil {
+		t.Fatalf("saving again must replace, not fail: %v", err)
+	}
+	raw, ok, err := s.Categories(ctx, id)
+	if err != nil || !ok {
+		t.Fatalf("ok=%v err=%v", ok, err)
+	}
+	var got struct{ Categories []struct{ Key string } }
+	if err := json.Unmarshal(raw, &got); err != nil || len(got.Categories) != 1 || got.Categories[0].Key != "b" {
+		t.Fatalf("stored = %s", raw)
+	}
+}
+
 func TestMigrationsAreRepeatable(t *testing.T) {
 	url := testdb.New(t)
 	ctx := context.Background()

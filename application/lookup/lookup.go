@@ -1,0 +1,250 @@
+// Package lookup answers what a visitor types into the search box: which
+// categories and brands fit the words, and the ranking of one category. Almost
+// everything comes from what the weekly collection stored. Only two things may
+// spend the key's quota: asking the API what a word means when nothing local
+// fits, and fetching the ranking of a category that was not collected yet. Both
+// go through a daily Budget, are saved for the rest of the week, and are never
+// done twice at the same time.
+package lookup
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"sync"
+	"time"
+
+	"golang.org/x/sync/singleflight"
+
+	"picklist/application/snapshot"
+	"picklist/domain/index"
+	"picklist/domain/match"
+	"picklist/domain/ranking"
+)
+
+var (
+	// ErrNotReady means no snapshot is loaded yet.
+	ErrNotReady = errors.New("lookup: no snapshot yet")
+	// ErrNotFound means the category does not exist in the current list.
+	ErrNotFound = errors.New("lookup: unknown category")
+)
+
+// Source is the part of the GenRank client that lookup uses.
+type Source interface {
+	Rankings(ctx context.Context, key string) (ranking.Category, []byte, error)
+	SearchCategories(ctx context.Context, q string) ([]ranking.CategoryRef, error)
+}
+
+// Store saves a fetched ranking into the snapshot being served.
+type Store interface {
+	SaveRaw(ctx context.Context, snapshotID int64, key string, payload []byte) error
+}
+
+// States gives the snapshot being served; *snapshot.Holder implements it.
+type States interface{ Current() *snapshot.State }
+
+// Reloader rebuilds the served snapshot from storage; *snapshot.Refresher implements it.
+type Reloader interface {
+	Reload(ctx context.Context) error
+}
+
+const (
+	searchCategories = 5
+	searchBrands     = 5
+	pageSize         = 20
+	maxCachedQueries = 500
+)
+
+type Service struct {
+	Source   Source
+	Store    Store
+	States   States
+	Reloader Reloader
+	Budget   *Budget
+	Log      *slog.Logger
+
+	flight  singleflight.Group
+	mu      sync.Mutex
+	queries map[string][]ranking.CategoryRef // week|query -> what the API answered
+}
+
+// Leader is one of the top brands shown on a search result.
+type Leader struct {
+	Rank int    `json:"rank"`
+	Name string `json:"name"`
+}
+
+// CategoryHit is a category that fits the query.
+type CategoryHit struct {
+	Key     string   `json:"key"`
+	Name    string   `json:"name"`
+	Brands  int      `json:"brands"`
+	Via     string   `json:"via"` // "name", "term" or "question"
+	Leaders []Leader `json:"leaders"`
+}
+
+type SearchResult struct {
+	Week       string        `json:"week"`
+	Query      string        `json:"query"`
+	Categories []CategoryHit `json:"categories"`
+	Brands     []match.Brand `json:"brands"`
+	// Limited is set when nothing local fitted and the question search could
+	// not be used (budget used up or the source failed).
+	Limited bool `json:"limited,omitempty"`
+}
+
+// Page is the ranking of one category.
+type Page struct {
+	Week     string       `json:"week"`
+	PrevWeek string       `json:"prevWeek,omitempty"`
+	Key      string       `json:"key"`
+	Name     string       `json:"name"`
+	Brands   int          `json:"brands"` // entities the source ranks in it
+	Picks    []index.Pick `json:"picks"`
+	// Complete is false when only the top three are known (Leaders), because
+	// the full ranking could not be fetched right now.
+	Complete bool     `json:"complete"`
+	Leaders  []Leader `json:"leaders"`
+}
+
+func leaders(l []ranking.Leader) []Leader {
+	out := make([]Leader, 0, len(l))
+	for i, x := range l {
+		out = append(out, Leader{Rank: i + 1, Name: x.Name})
+	}
+	return out
+}
+
+// Search finds categories and brands for the words typed.
+func (s *Service) Search(ctx context.Context, query string) (SearchResult, error) {
+	st := s.States.Current()
+	if st == nil {
+		return SearchResult{}, ErrNotReady
+	}
+	res := SearchResult{Week: st.Week, Query: query, Categories: []CategoryHit{}, Brands: []match.Brand{}}
+
+	for _, h := range st.Directory.Search(query, searchCategories) {
+		res.Categories = append(res.Categories, hit(h.Category, h.Via))
+	}
+	if b := st.Matcher.Search(query, searchBrands); b != nil {
+		res.Brands = b
+	}
+
+	if len(res.Categories) == 0 && len(res.Brands) == 0 && len([]rune(match.Key(query))) >= 2 {
+		cats, ok := s.askWhatItMeans(ctx, st.Week, query)
+		res.Limited = !ok
+		for _, c := range cats {
+			// Only categories we can show a page for: the list must know them.
+			if known, ok := st.Directory.Get(c.Key); ok && known.Brands > 0 {
+				res.Categories = append(res.Categories, hit(known, "question"))
+			}
+		}
+	}
+	return res, nil
+}
+
+func hit(c ranking.CategoryRef, via string) CategoryHit {
+	return CategoryHit{Key: c.Key, Name: c.Name, Brands: c.Brands, Via: via, Leaders: leaders(c.Leaders)}
+}
+
+// askWhatItMeans uses the API's own search when no local name or term fits.
+// The answer is kept for the week, including "nothing", so repeating a query
+// costs nothing. ok is false when the question could not be asked.
+func (s *Service) askWhatItMeans(ctx context.Context, week, query string) (cats []ranking.CategoryRef, ok bool) {
+	key := week + "|" + match.Key(query)
+	s.mu.Lock()
+	cached, found := s.queries[key]
+	s.mu.Unlock()
+	if found {
+		return cached, true
+	}
+	if !s.Budget.Allow() {
+		return nil, false
+	}
+	got, err := s.Source.SearchCategories(ctx, query)
+	if err != nil {
+		s.noteSourceError(err)
+		return nil, false
+	}
+	s.mu.Lock()
+	if s.queries == nil || len(s.queries) >= maxCachedQueries {
+		s.queries = map[string][]ranking.CategoryRef{}
+	}
+	s.queries[key] = got
+	s.mu.Unlock()
+	return got, true
+}
+
+// Category returns the ranking of one category of the current list.
+func (s *Service) Category(ctx context.Context, key string) (Page, error) {
+	st := s.States.Current()
+	if st == nil {
+		return Page{}, ErrNotReady
+	}
+	cat, ok := st.Directory.Get(key)
+	if !ok || cat.Brands == 0 {
+		return Page{}, ErrNotFound
+	}
+
+	if _, stored := st.Index.Top(key, 1); !stored {
+		if s.fetch(ctx, st, key) {
+			if fresh := s.States.Current(); fresh != nil {
+				st = fresh
+			}
+		}
+	}
+
+	page := Page{Week: st.Week, PrevWeek: st.PrevWeek, Key: key, Name: cat.Name, Brands: cat.Brands, Picks: []index.Pick{}, Leaders: leaders(cat.Leaders)}
+	if top, stored := st.Index.Top(key, pageSize); stored {
+		page.Picks, page.Complete = top.Picks, true
+	}
+	return page, nil
+}
+
+// fetch downloads a category that the weekly collection did not cover, saves it
+// in the snapshot being served and reloads that snapshot, and reports whether
+// it worked. Concurrent requests for the same category share one download.
+func (s *Service) fetch(ctx context.Context, st *snapshot.State, key string) bool {
+	v, _, _ := s.flight.Do(key, func() (any, error) {
+		if !s.Budget.Allow() {
+			return false, nil
+		}
+		cat, raw, err := s.Source.Rankings(ctx, key)
+		if err != nil {
+			s.noteSourceError(err)
+			return false, nil
+		}
+		if cat.WeekStart != st.Week {
+			// The source has moved on to a newer week than the one being served;
+			// mixing editions in one snapshot would make the ranks disagree.
+			s.Log.Info("on-demand ranking is from another week, not saved", "key", key, "served", st.Week, "fetched", cat.WeekStart)
+			return false, nil
+		}
+		if err := s.Store.SaveRaw(ctx, st.SnapshotID, key, raw); err != nil {
+			s.Log.Warn("on-demand ranking not saved", "key", key, "err", err)
+			return false, nil
+		}
+		if err := s.Reloader.Reload(ctx); err != nil {
+			s.Log.Warn("reload after on-demand ranking failed", "key", key, "err", err)
+			return false, nil
+		}
+		return true, nil
+	})
+	ok, _ := v.(bool)
+	return ok
+}
+
+// noteSourceError stops spending when the source says its quota is gone.
+func (s *Service) noteSourceError(err error) {
+	var limit *ranking.LimitError
+	if errors.As(err, &limit) && limit.Quota {
+		wait := limit.RetryAfter
+		if wait <= 0 {
+			wait = time.Hour
+		}
+		s.Budget.BlockFor(wait)
+		s.Log.Warn("source quota used up, on-demand lookups paused", "for", wait.Round(time.Minute))
+		return
+	}
+	s.Log.Warn("source call failed", "err", err)
+}

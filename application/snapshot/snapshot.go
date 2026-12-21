@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"picklist/application/collector"
+	"picklist/domain/directory"
 	"picklist/domain/index"
 	"picklist/domain/match"
 	"picklist/domain/ranking"
@@ -19,10 +20,12 @@ import (
 
 // State is one snapshot, already indexed. It is never modified after creation.
 type State struct {
-	Week     string
-	PrevWeek string // the edition the rank changes compare with; empty if unknown
-	Index    *index.Index
-	Matcher  *match.Matcher
+	SnapshotID int64
+	Week       string // the edition the data belongs to: GenRank's Sunday (YYYY-MM-DD), else our label
+	PrevWeek   string // the edition the rank changes compare with; empty if unknown
+	Index      *index.Index
+	Matcher    *match.Matcher
+	Directory  *directory.Directory // category search; empty until a category list is stored
 }
 
 // NewState parses the raw responses of one snapshot and builds the index. A
@@ -31,7 +34,7 @@ type State struct {
 // from the first week on.
 func NewState(week string, payloads map[string][]byte, aliases match.Aliases) (state *State, skipped []string) {
 	var entries []index.Entry
-	prevWeek := ""
+	prevWeek, edition := "", ""
 	for slug, raw := range payloads {
 		var cr ranking.Category
 		if err := json.Unmarshal(raw, &cr); err != nil {
@@ -41,6 +44,9 @@ func NewState(week string, payloads map[string][]byte, aliases match.Aliases) (s
 		if prevWeek == "" {
 			prevWeek = cr.PreviousWeek
 		}
+		if edition == "" {
+			edition = cr.WeekStart
+		}
 		for _, r := range cr.Entries {
 			e := index.Entry{Category: slug, CategoryName: cr.Name, Rank: r.Rank, Name: r.Name, Trend: cr.TrendOf(r)}
 			if r.PreviousRank != nil {
@@ -48,6 +54,9 @@ func NewState(week string, payloads map[string][]byte, aliases match.Aliases) (s
 			}
 			entries = append(entries, e)
 		}
+	}
+	if edition != "" {
+		week = edition // what the source calls the week is what the screens show
 	}
 	idx := index.Build(entries, aliases)
 	return &State{Week: week, PrevWeek: prevWeek, Index: idx, Matcher: match.New(idx.Brands(), aliases)}, skipped
@@ -69,12 +78,16 @@ type Info struct {
 // Source is the storage the loader and refresher read from.
 type Source interface {
 	LatestDone(ctx context.Context) (Info, bool, error)
+	// Categories is the stored category list of a snapshot, if it has one.
+	Categories(ctx context.Context, snapshotID int64) ([]byte, bool, error)
 	Payloads(ctx context.Context, snapshotID int64) (map[string][]byte, error)
 }
 
 // Runner collects a new snapshot; *collector.Collector implements it.
 type Runner interface {
 	Run(ctx context.Context, week string, slugs []string) (int64, error)
+	// SaveCategoryList stores the category list for an existing snapshot.
+	SaveCategoryList(ctx context.Context, snapshotID int64) error
 }
 
 // Refresher keeps the Holder current. Runner and Slugs may be nil, in which
@@ -82,6 +95,7 @@ type Runner interface {
 type Refresher struct {
 	Source  Source
 	Aliases match.Aliases
+	Terms   map[string][]string // data/terms.yml: words that point at categories
 	Holder  *Holder
 	Runner  Runner
 	Slugs   func(context.Context) []string
@@ -104,9 +118,35 @@ func (r *Refresher) Reload(ctx context.Context) error {
 	for _, msg := range skipped {
 		r.Log.Warn("payload skipped", "detail", msg)
 	}
+	state.SnapshotID = info.ID
+	state.Directory = r.directory(ctx, info.ID)
 	r.Holder.Set(state)
 	r.Log.Info("snapshot loaded", "week", info.Week, "brands", state.Index.Len(), "categories", state.Index.Categories())
 	return nil
+}
+
+// directory builds the category search from the stored list. A missing or
+// unreadable list leaves search with the term list only; it never blocks serving.
+func (r *Refresher) directory(ctx context.Context, snapshotID int64) *directory.Directory {
+	var cats []ranking.CategoryRef
+	raw, ok, err := r.Source.Categories(ctx, snapshotID)
+	switch {
+	case err != nil:
+		r.Log.Warn("category list unreadable", "err", err)
+	case !ok:
+		r.Log.Warn("no category list stored for this snapshot; search is limited")
+	default:
+		var list ranking.CategoryList
+		if err := json.Unmarshal(raw, &list); err != nil {
+			r.Log.Warn("category list unparsable", "err", err)
+		}
+		cats = list.Categories
+	}
+	d := directory.New(cats, r.Terms)
+	for _, term := range d.Skipped() {
+		r.Log.Warn("term points at a category that is not searchable", "term", term)
+	}
+	return d
 }
 
 // Check collects a new snapshot when the newest finished one is from an
@@ -119,6 +159,7 @@ func (r *Refresher) Check(ctx context.Context) {
 		return
 	}
 	if ok && info.Week == week {
+		r.backfillCategoryList(ctx, info)
 		return
 	}
 	slugs := r.Slugs(ctx)
@@ -129,6 +170,27 @@ func (r *Refresher) Check(ctx context.Context) {
 	r.Log.Info("collecting", "week", week, "categories", len(slugs))
 	if _, err := r.Runner.Run(ctx, week, slugs); err != nil {
 		r.Log.Error("collect failed; keeping previous snapshot", "err", err)
+		return
+	}
+	if err := r.Reload(ctx); err != nil {
+		r.Log.Error("reload failed", "err", err)
+	}
+}
+
+// backfillCategoryList gives a snapshot that was collected before search
+// existed, or whose list failed to download, the category list it lacks. It
+// costs one call and only when the list is missing, so it is retried by the
+// next check until it works.
+func (r *Refresher) backfillCategoryList(ctx context.Context, info Info) {
+	if r.Runner == nil {
+		return
+	}
+	if _, has, err := r.Source.Categories(ctx, info.ID); err != nil || has {
+		return
+	}
+	r.Log.Info("this week has no category list yet; fetching it so search works", "week", info.Week)
+	if err := r.Runner.SaveCategoryList(ctx, info.ID); err != nil {
+		r.Log.Warn("category list not saved", "err", err)
 		return
 	}
 	if err := r.Reload(ctx); err != nil {

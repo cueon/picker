@@ -2,28 +2,38 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"net/http"
 
+	"picklist/application/lookup"
 	"picklist/application/snapshot"
-	"picklist/domain/match"
 	"picklist/domain/receipt"
 	"picklist/domain/situation"
 )
 
 const (
 	maxBodyBytes = 8 << 10
-	searchLimit  = 8
+	maxQueryLen  = 60 // characters of a search; longer is cut, so a query cannot be used to fill the cache
 )
 
 // Provider returns the snapshot to answer with, or nil before the first one is ready.
 type Provider interface{ Current() *snapshot.State }
 
+// Lookup answers search and category pages; *lookup.Service implements it.
+type Lookup interface {
+	Search(ctx context.Context, query string) (lookup.SearchResult, error)
+	Category(ctx context.Context, key string) (lookup.Page, error)
+}
+
 type Handler struct {
 	State      Provider
 	Situations []situation.Situation
-	Web        fs.FS // static export of the web UI; may be nil in tests
+	Lookup     Lookup   // nil disables search and category pages
+	Limit      *Limiter // applied to the routes that can cost a source call; nil means none
+	Web        fs.FS    // static export of the web UI; may be nil in tests
 }
 
 func (h *Handler) Routes() http.Handler {
@@ -32,7 +42,10 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("GET /api/status", h.status)
 	mux.HandleFunc("GET /api/situations", h.situations)
 	mux.HandleFunc("GET /api/situations/{id}", h.situation)
-	mux.HandleFunc("GET /api/brands/search", h.search)
+	if h.Lookup != nil {
+		mux.HandleFunc("GET /api/search", h.Limit.limited(h.search))
+		mux.HandleFunc("GET /api/categories/{key}", h.Limit.limited(h.category))
+	}
 	mux.HandleFunc("GET /api/brands/{id}", h.brand)
 	mux.HandleFunc("POST /api/receipt", h.receipt)
 	if h.Web != nil {
@@ -103,15 +116,36 @@ func (h *Handler) situation(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) search(w http.ResponseWriter, r *http.Request) {
-	s := h.ready(w)
-	if s == nil {
+	q := []rune(r.URL.Query().Get("q"))
+	if len(q) > maxQueryLen {
+		q = q[:maxQueryLen]
+	}
+	res, err := h.Lookup.Search(r.Context(), string(q))
+	if err != nil {
+		writeLookupError(w, err)
 		return
 	}
-	results := s.Matcher.Search(r.URL.Query().Get("q"), searchLimit)
-	if results == nil {
-		results = []match.Brand{}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (h *Handler) category(w http.ResponseWriter, r *http.Request) {
+	page, err := h.Lookup.Category(r.Context(), r.PathValue("key"))
+	if err != nil {
+		writeLookupError(w, err)
+		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"week": s.Week, "results": results})
+	writeJSON(w, http.StatusOK, page)
+}
+
+func writeLookupError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, lookup.ErrNotReady):
+		writeError(w, http.StatusServiceUnavailable, "순위 데이터를 준비하는 중입니다. 잠시 후 다시 시도해 주세요.")
+	case errors.Is(err, lookup.ErrNotFound):
+		writeError(w, http.StatusNotFound, "찾을 수 없는 카테고리예요.")
+	default:
+		writeError(w, http.StatusInternalServerError, "잠시 문제가 생겼어요. 다시 시도해 주세요.")
+	}
 }
 
 func (h *Handler) brand(w http.ResponseWriter, r *http.Request) {

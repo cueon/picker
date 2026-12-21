@@ -98,6 +98,25 @@ func (s *Store) FinishSnapshot(ctx context.Context, snapshotID int64, categories
 	return err
 }
 
+// SaveCategories stores the category list of a snapshot, replacing an earlier one.
+func (s *Store) SaveCategories(ctx context.Context, snapshotID int64, payload []byte) error {
+	_, err := s.pool.Exec(ctx, `
+		INSERT INTO snapshot_categories (snapshot_id, payload) VALUES ($1, $2)
+		ON CONFLICT (snapshot_id) DO UPDATE SET payload = EXCLUDED.payload, fetched_at = now()`,
+		snapshotID, payload)
+	return err
+}
+
+// Categories returns the stored category list of a snapshot, or false if it has none.
+func (s *Store) Categories(ctx context.Context, snapshotID int64) ([]byte, bool, error) {
+	var payload []byte
+	err := s.pool.QueryRow(ctx, `SELECT payload FROM snapshot_categories WHERE snapshot_id = $1`, snapshotID).Scan(&payload)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, false, nil
+	}
+	return payload, err == nil, err
+}
+
 // LatestDone returns the newest finished snapshot, or false if none exists.
 func (s *Store) LatestDone(ctx context.Context) (snapshot.Info, bool, error) {
 	var info snapshot.Info

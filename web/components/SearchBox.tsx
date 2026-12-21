@@ -1,0 +1,98 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { ErrorBox, Loading } from "@/components/StateViews";
+import { search } from "@/lib/api";
+import { searchable } from "@/lib/query";
+import { useDebounced } from "@/lib/useDebounced";
+import { useLoad } from "@/lib/useLoad";
+
+/** One box for products, categories and brands, with the answer under it. */
+export function SearchBox({ onActive }: { onActive?: (active: boolean) => void }) {
+  const [text, setText] = useState("");
+  const q = searchable(useDebounced(text, 250));
+  const typing = searchable(text) !== q; // the box moved on, the answer has not caught up yet
+
+  const { data, error, retryable, retry } = useLoad(() => (q ? search(q) : Promise.resolve(null)), q);
+
+  // A link like /?q=냉장고 opens with the search already filled in.
+  useEffect(() => {
+    const initial = new URLSearchParams(window.location.search).get("q");
+    if (initial) {
+      setText(initial);
+      onActive?.(searchable(initial) !== "");
+    }
+    // Only on first load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function change(value: string) {
+    setText(value);
+    onActive?.(searchable(value) !== "");
+    // Keep the address in step, so the result can be shared; no navigation happens.
+    const next = value.trim() ? `?q=${encodeURIComponent(value.trim())}` : window.location.pathname;
+    window.history.replaceState(null, "", next);
+  }
+
+  return (
+    <section aria-label="검색">
+      <label htmlFor="q" className="sr-only">
+        물건, 카테고리, 브랜드 검색
+      </label>
+      <input
+        id="q"
+        className="searchbox"
+        type="search"
+        value={text}
+        onChange={(e) => change(e.target.value)}
+        placeholder="예: 냉장고, 청소기, 삼성전자"
+        autoComplete="off"
+        enterKeyHint="search"
+      />
+
+      <div aria-live="polite">
+        {q && error && <ErrorBox message={error} onRetry={retryable ? retry : undefined} />}
+        {q && !error && (!data || typing) && <Loading label="찾는 중" />}
+        {q && !error && data && !typing && (
+          <>
+            {data.categories.map((c) => (
+              <Link key={c.key} className="hit" href={`/category/?key=${encodeURIComponent(c.key)}`}>
+                <strong>{c.name}</strong>
+                <span className="hit-sub">
+                  {c.via === "question" ? "비슷한 질문으로 찾았어요, " : ""}순위 있는 브랜드 {c.brands.toLocaleString("ko-KR")}개
+                </span>
+                {c.leaders.length > 0 && (
+                  <ol className="leaders">
+                    {c.leaders.map((l) => (
+                      <li key={l.rank}>
+                        <span className="leader-rank">{l.rank}위</span> {l.name}
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </Link>
+            ))}
+            {data.brands.length > 0 && (
+              <div className="brandhits">
+                <span className="hint">브랜드</span>
+                {data.brands.map((b) => (
+                  <Link key={b.id} className="chip" href={`/brand/?id=${encodeURIComponent(b.id)}`}>
+                    {b.name}
+                  </Link>
+                ))}
+              </div>
+            )}
+            {data.categories.length === 0 && data.brands.length === 0 && (
+              <p className="hint" role="status">
+                {data.limited
+                  ? "지금은 이름이 같은 것만 찾을 수 있어요. 조금 뒤에 다시 해 보시거나 다른 말로 검색해 보세요."
+                  : "찾지 못했어요. 다른 말로 검색해 보세요. 예: 청소기, 노트북, 이사."}
+              </p>
+            )}
+          </>
+        )}
+      </div>
+    </section>
+  );
+}

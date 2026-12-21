@@ -20,9 +20,15 @@ type fakeSource struct {
 	ok       bool
 	payloads map[string][]byte
 	err      error
+
+	categories    []byte // the stored category list, when set
+	categoriesErr error
 }
 
 func (f *fakeSource) LatestDone(context.Context) (Info, bool, error) { return f.info, f.ok, f.err }
+func (f *fakeSource) Categories(context.Context, int64) ([]byte, bool, error) {
+	return f.categories, f.categories != nil, f.categoriesErr
+}
 func (f *fakeSource) Payloads(context.Context, int64) (map[string][]byte, error) {
 	return f.payloads, nil
 }
@@ -33,6 +39,18 @@ type fakeRunner struct {
 	slugs []string
 	err   error
 	after func() // simulates the collector finishing a snapshot
+
+	listCalls int
+	listErr   error
+	afterList func() // simulates the category list being stored
+}
+
+func (r *fakeRunner) SaveCategoryList(context.Context, int64) error {
+	r.listCalls++
+	if r.listErr == nil && r.afterList != nil {
+		r.afterList()
+	}
+	return r.listErr
 }
 
 func (r *fakeRunner) Run(_ context.Context, week string, slugs []string) (int64, error) {
@@ -156,5 +174,70 @@ func TestNewStateShowsNoChangesForACategoryWithNothingToCompare(t *testing.T) {
 	top, _ := s.Index.Top("ott", 2)
 	if s.PrevWeek != "" || top.Picks[0].Trend != "" {
 		t.Fatalf("PrevWeek=%q trend=%q, want none", s.PrevWeek, top.Picks[0].Trend)
+	}
+}
+
+func TestReloadBuildsSearchFromTheStoredCategoryList(t *testing.T) {
+	src := &fakeSource{
+		info: Info{ID: 7, Week: "2026-12-20"}, ok: true, payloads: map[string][]byte{"ott": []byte(ott)},
+		categories: []byte(`{"categories":[{"key":"vacuums","name_ko":"청소기 및 로봇청소기","level":3,"brands":400,"leaders":[]}]}`),
+	}
+	r := newRefresher(src, &fakeRunner{})
+	r.Terms = map[string][]string{"로봇": {"vacuums"}, "유령": {"gone"}}
+	if err := r.Reload(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	s := r.Holder.Current()
+	if s.SnapshotID != 7 {
+		t.Fatalf("SnapshotID = %d", s.SnapshotID)
+	}
+	if hits := s.Directory.Search("청소기", 3); len(hits) != 1 || hits[0].Category.Key != "vacuums" {
+		t.Fatalf("name search = %+v", hits)
+	}
+	if hits := s.Directory.Search("로봇", 3); len(hits) != 1 {
+		t.Fatalf("term search = %+v", hits)
+	}
+}
+
+func TestReloadServesEvenWithoutACategoryList(t *testing.T) {
+	src := &fakeSource{info: Info{ID: 1, Week: "w"}, ok: true, payloads: map[string][]byte{"ott": []byte(ott)}, categoriesErr: errors.New("db hiccup")}
+	r := newRefresher(src, &fakeRunner{})
+	if err := r.Reload(context.Background()); err != nil {
+		t.Fatalf("search is optional: %v", err)
+	}
+	s := r.Holder.Current()
+	if s == nil || s.Directory == nil || s.Directory.Len() != 0 {
+		t.Fatalf("state = %+v, want an empty directory", s)
+	}
+}
+
+func TestCheckFetchesTheMissingCategoryListForTheWeekThatIsAlreadyCollected(t *testing.T) {
+	src := &fakeSource{info: Info{ID: 1, Week: "2026-W51"}, ok: true, payloads: map[string][]byte{"ott": []byte(ott)}}
+	run := &fakeRunner{afterList: func() {
+		src.categories = []byte(`{"categories":[{"key":"vacuums","name_ko":"청소기","level":3,"brands":10}]}`)
+	}}
+	r := newRefresher(src, run, "ott")
+	r.Check(context.Background())
+
+	if run.calls != 0 || run.listCalls != 1 {
+		t.Fatalf("collect calls=%d list calls=%d, want 0 and 1", run.calls, run.listCalls)
+	}
+	if s := r.Holder.Current(); s == nil || len(s.Directory.Search("청소기", 3)) != 1 {
+		t.Fatalf("search must work right after the list was fetched: %+v", s)
+	}
+	r.Check(context.Background())
+	if run.listCalls != 1 {
+		t.Fatalf("once stored, the list must not be fetched again (%d calls)", run.listCalls)
+	}
+}
+
+func TestCheckRetriesTheCategoryListNextTimeWhenItFails(t *testing.T) {
+	src := &fakeSource{info: Info{ID: 1, Week: "2026-W51"}, ok: true, payloads: map[string][]byte{"ott": []byte(ott)}}
+	run := &fakeRunner{listErr: errors.New("api down")}
+	r := newRefresher(src, run, "ott")
+	r.Check(context.Background())
+	r.Check(context.Background())
+	if run.listCalls != 2 || r.Holder.Current() != nil {
+		t.Fatalf("list calls=%d state=%v; a failed list must be retried and must not reload", run.listCalls, r.Holder.Current())
 	}
 }

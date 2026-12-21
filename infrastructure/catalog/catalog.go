@@ -52,6 +52,25 @@ func LoadSituations(path string) ([]situation.Situation, error) {
 	return list, nil
 }
 
+// LoadTerms reads data/terms.yml: words people search for, each with the keys
+// of the categories to show for it.
+func LoadTerms(path string) (map[string][]string, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var terms map[string][]string
+	if err := yaml.Unmarshal(raw, &terms); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	for word, keys := range terms {
+		if len(keys) == 0 {
+			return nil, fmt.Errorf("%s: the term %q has no category", path, word)
+		}
+	}
+	return terms, nil
+}
+
 // LoadSlugs reads one category slug per line; blank lines and # comments are ignored.
 func LoadSlugs(path string) ([]string, error) {
 	raw, err := os.ReadFile(path)

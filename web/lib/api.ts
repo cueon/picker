@@ -104,3 +104,33 @@ export const getBrand = (id: string) =>
 export type Status = { ready: boolean; week?: string; prevWeek?: string; brands?: number; categories?: number };
 
 export const getStatus = () => request<Status>("/api/status");
+
+export type Leader = { rank: number; name: string };
+export type CategoryHit = {
+  key: string;
+  name: string;
+  brands: number;
+  via: "name" | "term" | "question";
+  leaders: Leader[];
+};
+export type SearchResult = {
+  week: string;
+  query: string;
+  categories: CategoryHit[];
+  brands: Brand[];
+  limited?: boolean;
+};
+export type CategoryPage = {
+  week: string;
+  prevWeek?: string;
+  key: string;
+  name: string;
+  brands: number;
+  picks: Pick[];
+  complete: boolean;
+  leaders: Leader[];
+};
+
+export const search = (q: string) => request<SearchResult>(`/api/search?q=${encodeURIComponent(q)}`);
+
+export const getCategory = (key: string) => request<CategoryPage>(`/api/categories/${encodeURIComponent(key)}`);

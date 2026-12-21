@@ -1,12 +1,16 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
+	"picklist/application/lookup"
 	"picklist/application/snapshot"
 	"picklist/domain/match"
 	"picklist/domain/receipt"
@@ -123,12 +127,8 @@ func TestBrandCard(t *testing.T) {
 	}
 }
 
-func TestSearchAndStatus(t *testing.T) {
+func TestStatus(t *testing.T) {
 	h := newServer(testState())
-	_, out := do(t, h, "GET", "/api/brands/search?q=넷", "")
-	if r := out["results"].([]any); len(r) != 1 {
-		t.Fatalf("search results = %v", r)
-	}
 	if _, out := do(t, h, "GET", "/api/status", ""); out["ready"] != true || out["week"] != "2026-W51" {
 		t.Fatalf("status = %v", out)
 	}
@@ -206,5 +206,88 @@ func TestAnswersCarryRankChangesFromTheSourceEvenInTheFirstWeek(t *testing.T) {
 	app := brand["card"].(map[string]any)["appearances"].([]any)[0].(map[string]any)
 	if brand["prevWeek"] != "2026-12-13" || app["trend"] != "up" {
 		t.Fatalf("brand = %v", brand)
+	}
+}
+
+// search and category pages --------------------------------------------
+
+type fakeLookup struct {
+	query string
+	key   string
+	err   error
+}
+
+func (f *fakeLookup) Search(_ context.Context, q string) (lookup.SearchResult, error) {
+	f.query = q
+	return lookup.SearchResult{Week: "2026-12-20", Query: q, Categories: []lookup.CategoryHit{{Key: "vacuums", Name: "청소기"}}}, f.err
+}
+
+func (f *fakeLookup) Category(_ context.Context, key string) (lookup.Page, error) {
+	f.key = key
+	return lookup.Page{Week: "2026-12-20", Key: key, Name: "청소기", Complete: true}, f.err
+}
+
+func serverWith(f *fakeLookup, limit *Limiter) http.Handler {
+	return (&Handler{State: fixedState{testState()}, Lookup: f, Limit: limit}).Routes()
+}
+
+func TestSearchAndCategoryRoutes(t *testing.T) {
+	f := &fakeLookup{}
+	h := serverWith(f, nil)
+
+	rec, out := do(t, h, "GET", "/api/search?q=%EC%B2%AD%EC%86%8C%EA%B8%B0", "")
+	if rec.Code != 200 || f.query != "청소기" || len(out["categories"].([]any)) != 1 {
+		t.Fatalf("status=%d query=%q body=%v", rec.Code, f.query, out)
+	}
+	rec, out = do(t, h, "GET", "/api/categories/products-home-vacuums", "")
+	if rec.Code != 200 || f.key != "products-home-vacuums" || out["complete"] != true {
+		t.Fatalf("status=%d key=%q body=%v", rec.Code, f.key, out)
+	}
+}
+
+func TestSearchCutsALongQuery(t *testing.T) {
+	f := &fakeLookup{}
+	long := strings.Repeat("가", 500)
+	do(t, serverWith(f, nil), "GET", "/api/search?q="+long, "")
+	if n := len([]rune(f.query)); n != maxQueryLen {
+		t.Fatalf("query length = %d, want %d", n, maxQueryLen)
+	}
+}
+
+func TestLookupErrorsBecomeStatuses(t *testing.T) {
+	cases := map[string]struct {
+		err  error
+		want int
+	}{
+		"not ready": {lookup.ErrNotReady, http.StatusServiceUnavailable},
+		"not found": {lookup.ErrNotFound, http.StatusNotFound},
+		"other":     {errors.New("boom"), http.StatusInternalServerError},
+	}
+	for name, c := range cases {
+		h := serverWith(&fakeLookup{err: c.err}, nil)
+		if rec, _ := do(t, h, "GET", "/api/categories/x", ""); rec.Code != c.want {
+			t.Errorf("%s: status = %d, want %d", name, rec.Code, c.want)
+		}
+	}
+}
+
+func TestSearchAndCategoryAreRateLimitedButStatusIsNot(t *testing.T) {
+	h := serverWith(&fakeLookup{}, NewLimiter(1, time.Now))
+	if rec, _ := do(t, h, "GET", "/api/search?q=aa", ""); rec.Code != 200 {
+		t.Fatalf("first search = %d", rec.Code)
+	}
+	if rec, _ := do(t, h, "GET", "/api/search?q=aa", ""); rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("second search = %d, want 429", rec.Code)
+	}
+	for i := 0; i < 5; i++ {
+		if rec, _ := do(t, h, "GET", "/api/status", ""); rec.Code != 200 {
+			t.Fatalf("/api/status must not be limited, got %d", rec.Code)
+		}
+	}
+}
+
+func TestWithoutLookupTheRoutesDoNotExist(t *testing.T) {
+	if rec, _ := do(t, newServer(testState()), "GET", "/api/search?q=aa", ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("status = %d", rec.Code)
 	}
 }
