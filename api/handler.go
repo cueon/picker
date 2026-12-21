@@ -49,7 +49,7 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("GET /api/brands/{id}", h.brand)
 	mux.HandleFunc("POST /api/receipt", h.receipt)
 	if h.Web != nil {
-		mux.Handle("/", http.FileServerFS(h.Web))
+		mux.Handle("/", staticHandler(h.Web))
 	}
 	return mux
 }
@@ -71,21 +71,21 @@ type weeks struct {
 
 func weeksOf(s *snapshot.State) weeks { return weeks{s.Week, s.PrevWeek} }
 
-func (h *Handler) status(w http.ResponseWriter, _ *http.Request) {
+func (h *Handler) status(w http.ResponseWriter, r *http.Request) {
 	s := h.State.Current()
 	if s == nil {
 		writeJSON(w, http.StatusOK, map[string]any{"ready": false})
 		return
 	}
-	writeJSON(w, http.StatusOK, struct {
+	writeCached(w, r, struct {
 		Ready bool `json:"ready"`
 		weeks
 		Brands     int `json:"brands"`
 		Categories int `json:"categories"`
-	}{true, weeksOf(s), s.Index.Len(), s.Index.Categories()})
+	}{true, weeksOf(s), s.Index.Len(), s.Index.Categories()}, shortMaxAge)
 }
 
-func (h *Handler) situations(w http.ResponseWriter, _ *http.Request) {
+func (h *Handler) situations(w http.ResponseWriter, r *http.Request) {
 	type summary struct {
 		situation.Situation
 		Count int `json:"count"`
@@ -94,7 +94,7 @@ func (h *Handler) situations(w http.ResponseWriter, _ *http.Request) {
 	for _, s := range h.Situations {
 		list = append(list, summary{s, len(s.Items)})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"situations": list})
+	writeCached(w, r, map[string]any{"situations": list}, dataMaxAge)
 }
 
 func (h *Handler) situation(w http.ResponseWriter, r *http.Request) {
@@ -105,10 +105,10 @@ func (h *Handler) situation(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	for _, sit := range h.Situations {
 		if sit.ID == id {
-			writeJSON(w, http.StatusOK, struct {
+			writeCached(w, r, struct {
 				weeks
 				situation.Result
-			}{weeksOf(s), situation.Build(sit, s.Index)})
+			}{weeksOf(s), situation.Build(sit, s.Index)}, dataMaxAge)
 			return
 		}
 	}
@@ -125,7 +125,12 @@ func (h *Handler) search(w http.ResponseWriter, r *http.Request) {
 		writeLookupError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, res)
+	// A search that could not use the source may find more in a moment.
+	maxAge := dataMaxAge
+	if res.Limited {
+		maxAge = shortMaxAge
+	}
+	writeCached(w, r, res, maxAge)
 }
 
 func (h *Handler) category(w http.ResponseWriter, r *http.Request) {
@@ -134,7 +139,12 @@ func (h *Handler) category(w http.ResponseWriter, r *http.Request) {
 		writeLookupError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, page)
+	// A page with only the top three may become complete in a moment.
+	maxAge := dataMaxAge
+	if !page.Complete {
+		maxAge = shortMaxAge
+	}
+	writeCached(w, r, page, maxAge)
 }
 
 func writeLookupError(w http.ResponseWriter, err error) {
@@ -158,10 +168,10 @@ func (h *Handler) brand(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "이 브랜드는 AI 순위에서 찾지 못했어요.")
 		return
 	}
-	writeJSON(w, http.StatusOK, struct {
+	writeCached(w, r, struct {
 		weeks
 		Card any `json:"card"`
-	}{weeksOf(s), card})
+	}{weeksOf(s), card}, dataMaxAge)
 }
 
 type receiptRequest struct {
@@ -189,7 +199,11 @@ func (h *Handler) receipt(w http.ResponseWriter, r *http.Request) {
 	}{weeksOf(s), receipt.Build(items, s.Matcher, s.Index)})
 }
 
+// writeJSON sends an answer that must not be kept: an error, a receipt built
+// from what one person typed, or a "not ready yet". Answers that may be kept go
+// through writeCached.
 func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
