@@ -102,3 +102,22 @@ func TestLimitIsHonoured(t *testing.T) {
 		t.Fatalf("hits = %v", keys(got))
 	}
 }
+
+func TestASubstringDoesNotCrossWordBreaks(t *testing.T) {
+	d := New([]ranking.CategoryRef{
+		{Key: "cat-food", Name: "고양이 사료 및 간식", Level: 3, Brands: 100},
+		{Key: "moving", Name: "이사 및 물류 서비스", Level: 2, Brands: 100},
+		{Key: "laptops", Name: "컴퓨터 및 노트북", Level: 3, Brands: 100},
+	}, nil)
+
+	got := keys(d.Search("이사", 5))
+	if len(got) != 1 || got[0] != "moving" {
+		t.Fatalf("hits = %v, \"고양이 사료\" must not match 이사", got)
+	}
+	if got := keys(d.Search("노트북", 5)); len(got) != 1 || got[0] != "laptops" {
+		t.Fatalf("a word at the end of a name still matches: %v", got)
+	}
+	if got := keys(d.Search("컴퓨터 및 노트북", 5)); len(got) != 1 {
+		t.Fatalf("the full name with spaces matches: %v", got)
+	}
+}

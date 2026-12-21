@@ -7,6 +7,7 @@ package directory
 import (
 	"sort"
 	"strings"
+	"unicode"
 
 	"picklist/domain/match"
 	"picklist/domain/ranking"
@@ -29,7 +30,8 @@ type Directory struct {
 	cats    []ranking.CategoryRef
 	byKey   map[string]ranking.CategoryRef
 	terms   map[string][]string // normalised word -> category keys
-	names   []string            // normalised name, parallel to cats
+	names   []string            // normalised name without spaces, parallel to cats
+	spaced  []string            // the same with its word breaks, so "고양이 사료" does not contain "이사"
 	isLeaf  map[string]bool
 	skipped []string // term targets that are not in the list
 }
@@ -52,6 +54,7 @@ func New(cats []ranking.CategoryRef, terms map[string][]string) *Directory {
 		}
 		d.cats = append(d.cats, c)
 		d.names = append(d.names, match.Key(c.Name))
+		d.spaced = append(d.spaced, words(c.Name))
 		d.isLeaf[c.Key] = !parents[c.Key]
 	}
 	for word, keys := range terms {
@@ -66,6 +69,22 @@ func New(cats []ranking.CategoryRef, terms map[string][]string) *Directory {
 	}
 	sort.Strings(d.skipped)
 	return d
+}
+
+// words lowercases a text and keeps only letters, digits and single spaces
+// between them. A substring is looked for in this form, so that it cannot
+// start in one word and end in the next ("고양이 사료" holds no "이사").
+func words(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case unicode.IsLetter(r) || unicode.IsDigit(r):
+			b.WriteRune(unicode.ToLower(r))
+		case unicode.IsSpace(r):
+			b.WriteRune(' ')
+		}
+	}
+	return strings.Join(strings.Fields(b.String()), " ")
 }
 
 // Skipped lists the "word -> key" term entries that were dropped.
@@ -93,6 +112,7 @@ func (d *Directory) Search(query string, limit int) []Hit {
 	if len([]rune(q)) < minQuery || limit <= 0 {
 		return nil
 	}
+	spacedQ := words(query)
 	best := map[string]*Hit{}
 	offer := func(c ranking.CategoryRef, via string, score int) {
 		if h, ok := best[c.Key]; !ok || score > h.score {
@@ -121,7 +141,7 @@ func (d *Directory) Search(query string, limit int) []Hit {
 			offer(c, ViaName, 100)
 		case strings.HasPrefix(name, q):
 			offer(c, ViaName, 80)
-		case strings.Contains(name, q):
+		case strings.Contains(d.spaced[i], spacedQ):
 			offer(c, ViaName, 60)
 		}
 	}
