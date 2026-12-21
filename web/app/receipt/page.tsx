@@ -27,7 +27,7 @@ function ReceiptView() {
   return (
     <>
       <div className="paper" ref={paper}>
-        <h2>피커 영수증</h2>
+        <h2>Picker 영수증</h2>
         <div className="sub">기준 {receipt.week}</div>
         <hr className="rule" />
         {receipt.lines.map((l) => (

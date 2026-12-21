@@ -1,4 +1,4 @@
-/* 피커 화면 스타일. 색과 간격은 :root 의 값만 쓴다. 영수증(.paper)도 화면 테마를 따르고,
+/* Picker 화면 스타일. 색과 간격은 :root 의 값만 쓴다. 영수증(.paper)도 화면 테마를 따르고,
    이미지로 저장될 때는 보이는 색 그대로 저장되므로 외부 글꼴이나 이미지에 기대지 않는다. */
 :root { color-scheme: light dark; }
 :root[data-theme="light"] { color-scheme: light; }
