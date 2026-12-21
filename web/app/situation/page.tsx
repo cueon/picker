@@ -43,7 +43,7 @@ function SituationView() {
 
         {data.favorites.length > 0 && (
           <div className="favorite">
-            <div className="favorite-label">이 상황에서 AI가 가장 자주 꼽은 브랜드</div>
+            <div className="favorite-label">이 상황에서 AI가 가장 자주 추천한 브랜드</div>
             <div className="favorite-main">{favoriteText(data.favorites[0], data.found)}</div>
             {data.favorites.length > 1 && (
               <div className="favorite-rest">

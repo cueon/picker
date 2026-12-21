@@ -40,7 +40,7 @@ function CategoryView() {
     <>
       <div className="paper" ref={paper}>
         <h2>{data.name}</h2>
-        <div className="sub">AI가 많이 꼽은 순서, 기준 {data.week}</div>
+        <div className="sub">AI가 많이 추천한 순서, 기준 {data.week}</div>
         <hr className="rule" />
 
         {data.complete ? (

@@ -23,8 +23,8 @@ export default function Home() {
 
   return (
     <>
-      <h1>뭐 사지? AI한테 물어봤어요</h1>
-      <p className="lead">물건이나 브랜드를 검색하면, AI가 많이 꼽은 브랜드를 순위로 보여 드려요.</p>
+      <h1>뭐 사지? AI한테 물어봐요</h1>
+      <p className="lead">물건이나 브랜드를 검색하면, AI가 많이 추천한 브랜드를 순위로 보여 드려요.</p>
 
       {status && !status.ready && (
         <p className="hint" role="status">
