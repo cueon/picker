@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -236,8 +237,10 @@ func (s *Service) topicFor(ctx context.Context, st *snapshot.State, query string
 	if len(words) == 0 {
 		return "", "", nil
 	}
+	// The title is the words that were kept ("회사 첫 출근" -> "회사 출근"), not only the first.
+	name := strings.Join(words, " ")
 	if items := situation.TopicItems(found); items != nil {
-		return words[0], "", items
+		return name, "", items
 	}
 	for _, w := range words {
 		var cats []ranking.CategoryRef
@@ -245,7 +248,7 @@ func (s *Service) topicFor(ctx context.Context, st *snapshot.State, query string
 			cats = append(cats, h.Category)
 		}
 		if items := situation.TopicItems(cats); items != nil {
-			return w, "", items
+			return name, "", items
 		}
 	}
 	if askQuestions && s.Questions != nil {
@@ -256,7 +259,7 @@ func (s *Service) topicFor(ctx context.Context, st *snapshot.State, query string
 			}
 		}
 		if items := situation.TopicItems(cats); items != nil {
-			return words[0], situation.BasisQuestions, items
+			return name, situation.BasisQuestions, items
 		}
 	}
 	// Short words ("이사") are too loose to be worth a call.
@@ -269,7 +272,7 @@ func (s *Service) topicFor(ctx context.Context, st *snapshot.State, query string
 			}
 		}
 		if items := situation.TopicItems(cats); items != nil {
-			return words[0], "", items
+			return name, "", items
 		}
 	}
 	return "", "", nil

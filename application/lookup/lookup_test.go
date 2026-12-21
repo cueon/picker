@@ -671,3 +671,18 @@ func TestSearchWorksWithoutAnyQuestionsDownloaded(t *testing.T) {
 		}
 	}
 }
+
+func TestATopicIsTitledWithAllTheWordsKeptAndOpensFromTheOriginalQuery(t *testing.T) {
+	svc, _ := newTopicService(t, &fakeSource{})
+	svc.Questions = fixedIndex{petQuestions()}
+
+	res, _ := svc.Search(context.Background(), "입양 반려동물 준비")
+	if res.Topic == nil || res.Topic.Word != "입양 반려동물" {
+		t.Fatalf("topic = %+v; the title keeps the words that mean something, not only the first", res.Topic)
+	}
+	// The card opens the checklist with the same query, so both come to the same answer.
+	_, got, err := svc.Topic(context.Background(), res.Query)
+	if err != nil || got.Name != res.Topic.Word || len(got.Items) != res.Topic.Items {
+		t.Fatalf("checklist = %q with %d items, err %v; want the card's %q with %d", got.Name, len(got.Items), err, res.Topic.Word, res.Topic.Items)
+	}
+}
