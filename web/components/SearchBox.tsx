@@ -10,7 +10,7 @@ import { useDebounced } from "@/lib/useDebounced";
 import { useLoad } from "@/lib/useLoad";
 
 /** One box for products, categories and brands, with the answer under it. */
-const EXAMPLES = ["냉장고", "청소기", "노트북", "이사", "캠핑", "삼성전자"];
+const EXAMPLES = ["강아지 간식", "강아지 사료", "강아지 장난감", "배변패드", "하네스", "강아지 옷"];
 
 export function SearchBox({ onActive }: { onActive?: (active: boolean) => void }) {
   const [text, setText] = useState("");
@@ -49,7 +49,7 @@ export function SearchBox({ onActive }: { onActive?: (active: boolean) => void }
         type="search"
         value={text}
         onChange={(e) => change(e.target.value)}
-        placeholder="예: 냉장고, 청소기, 삼성전자"
+        placeholder="예: 강아지 간식, 배변패드, 하네스"
         autoComplete="off"
         enterKeyHint="search"
       />
@@ -104,7 +104,7 @@ export function SearchBox({ onActive }: { onActive?: (active: boolean) => void }
                 <p className="hint">
                   {data.limited
                     ? "지금은 이름이 같은 것만 찾을 수 있어요. 조금 뒤에 다시 해 보시거나 다른 말로 검색해 보세요."
-                    : "찾지 못했어요. 다른 말로 검색해 보세요. 예: 청소기, 노트북, 이사."}
+                    : "찾지 못했어요. 다른 말로 검색해 보세요. 예: 강아지 사료, 배변패드, 하네스."}
                 </p>
               </div>
             )}
