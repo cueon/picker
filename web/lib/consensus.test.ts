@@ -9,6 +9,7 @@ const h = (item: string, name: string, rank: number, count: number, total = 6): 
   count,
   total,
   brandId: name,
+  cells: [],
 });
 
 describe("hasConsensus", () => {
