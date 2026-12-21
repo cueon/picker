@@ -98,6 +98,13 @@ export function SearchBox({ onActive }: { onActive?: (active: boolean) => void }
                 </span>
               </Link>
             ))}
+            {data.topic && (
+              <Link className="hit situation-hit" href={`/situation/?topic=${encodeURIComponent(data.topic.word)}`}>
+                <span className="hit-tag">주제 체크리스트</span>
+                <strong>{data.topic.word} 준비물</strong>
+                <span className="hit-sub">{data.topic.items}가지를 한 장에 모아 보여 드려요: {data.topic.names.join(", ")}</span>
+              </Link>
+            )}
             {data.categories.map((c) => (
               <Link key={c.key} className="hit" href={`/category/?key=${encodeURIComponent(c.key)}`}>
                 <strong>{c.name}</strong>
@@ -126,7 +133,7 @@ export function SearchBox({ onActive }: { onActive?: (active: boolean) => void }
                 ))}
               </div>
             )}
-            {(data.situations ?? []).length === 0 && data.categories.length === 0 && data.brands.length === 0 && (
+            {(data.situations ?? []).length === 0 && !data.topic && data.categories.length === 0 && data.brands.length === 0 && (
               <div className="empty" role="status">
                 <EmptyArt className="empty-art" />
                 <p className="hint">

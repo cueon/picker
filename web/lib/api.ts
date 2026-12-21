@@ -70,6 +70,8 @@ export type SituationResult = {
   desc: string;
   items: SituationItem[];
   found: number;
+  /** Made on the spot from a searched word, so it has no AI agreement. */
+  topic?: boolean;
   favorites: Favorite[];
   ais?: AI[];
   unanimous: Highlight[];
@@ -116,6 +118,8 @@ export const getSituations = () => remembered<{ situations: SituationSummary[] }
 
 export const getSituation = (id: string) => remembered<SituationResult>(`/api/situations/${encodeURIComponent(id)}`);
 
+export const getTopic = (word: string) => remembered<SituationResult>(`/api/topics?q=${encodeURIComponent(word)}`);
+
 export const makeReceipt = (items: string[]) =>
   request<Receipt>("/api/receipt", {
     method: "POST",
@@ -139,11 +143,14 @@ export type CategoryHit = {
   leaders: Leader[];
 };
 export type SituationHit = { id: string; name: string; desc: string; items: number };
+/** A checklist the words can make on the spot, from the shoppable categories they lead to. */
+export type TopicHit = { word: string; items: number; names: string[] };
 export type SearchResult = {
   week: string;
   query: string;
   /** Checklists the words mean ("자취 시작"). Missing in an answer from before this field existed. */
   situations?: SituationHit[];
+  topic?: TopicHit;
   categories: CategoryHit[];
   brands: Brand[];
   limited?: boolean;

@@ -9,7 +9,7 @@ import { AgreementBadge } from "@/components/AgreementBadge";
 import { ConsensusCard } from "@/components/ConsensusCard";
 import { RankNo } from "@/components/RankNo";
 import { TrendMark } from "@/components/TrendMark";
-import { getSituation } from "@/lib/api";
+import { getSituation, getTopic } from "@/lib/api";
 import { highlightText } from "@/lib/agreement";
 import { favoriteText } from "@/lib/favorite";
 import { shopHref } from "@/lib/shop";
@@ -19,9 +19,11 @@ import { saveReceiptImage } from "@/lib/saveImage";
 import { shareElementImage } from "@/lib/share";
 
 function SituationView() {
-  const id = useSearchParams().get("id") ?? "";
+  const params = useSearchParams();
+  const id = params.get("id") ?? "";
+  const topic = params.get("topic") ?? ""; // a checklist made on the spot for a searched word
   const paper = useRef<HTMLDivElement>(null);
-  const { data, error, retryable, retry } = useLoad(() => getSituation(id), id);
+  const { data, error, retryable, retry } = useLoad(() => (topic ? getTopic(topic) : getSituation(id)), topic || id);
 
   const card = useRef<HTMLDivElement>(null);
   const [note, setNote] = useState("");
@@ -49,9 +51,9 @@ function SituationView() {
     }
   }
 
-  if (!id) return <ErrorBox message="상황을 찾지 못했어요." />;
+  if (!id && !topic) return <ErrorBox message="상황을 찾지 못했어요." />;
   if (error) return <ErrorBox message={error} onRetry={retryable ? retry : undefined} />;
-  if (!data) return <Loading label="목록을 만드는 중" />;
+  if (!data) return <Loading label={topic ? "체크리스트를 만드는 중" : "목록을 만드는 중"} />;
 
   return (
     <>
@@ -61,7 +63,7 @@ function SituationView() {
 
         {data.favorites.length > 0 && (
           <div className="favorite">
-            <div className="favorite-label">이 상황에서 AI가 가장 자주 추천한 브랜드</div>
+            <div className="favorite-label">{data.topic ? "이 주제에서" : "이 상황에서"} AI가 가장 자주 추천한 브랜드</div>
             <div className="favorite-main">{favoriteText(data.favorites[0], data.found)}</div>
             {data.favorites.length > 1 && (
               <div className="favorite-rest">
@@ -150,7 +152,7 @@ function SituationView() {
           전체 목록 저장
         </button>
         <Link className="btn ghost" href="/">
-          다른 상황 보기
+          {data.topic ? "다시 검색하기" : "다른 상황 보기"}
         </Link>
       </div>
       {note && (
@@ -169,7 +171,12 @@ function SituationView() {
           split={data.split}
         />
       )}
-      {!data.agreementReady && (
+      {data.topic && (
+        <p className="hint">
+          &ldquo;{data.name}&rdquo;와 관련된 물건을 검색어로 즉석에서 골랐어요. 미리 정해 둔 상황이 아니라서 AI별 합의 정보는 없어요.
+        </p>
+      )}
+      {!data.agreementReady && !data.topic && (
         <p className="hint" role="status">
           AI별 추천 정보를 모으는 중이에요. 잠시 뒤에 새로고침하면 만장일치와 의견이 갈리는 브랜드가 나와요.
         </p>
