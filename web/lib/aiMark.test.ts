@@ -17,8 +17,10 @@ describe("markOf", () => {
     expect(a.path).toBe(b.path);
     expect(a.caption).not.toBe(b.caption);
   });
-  it("ChatGPT는 로고 대신 글자로 그린다", () => {
-    expect(markOf("openai/gpt-5", "ChatGPT").path).toBeNull();
+  it("ChatGPT는 공식 로고 파일을 쓰고 경로로 다시 그리지 않는다", () => {
+    const m = markOf("openai/gpt-5", "ChatGPT");
+    expect(m.official).toBe("chatgpt");
+    expect(m.path).toBeNull();
   });
   it("모르는 서비스는 이름만 보여 준다", () => {
     const m = markOf("x/y", "새 AI");

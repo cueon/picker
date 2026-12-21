@@ -11,7 +11,16 @@ function Logo({ modelId, label }: { modelId: string; label: string }) {
       </svg>
     );
   }
-  return <b className="ai-glyph">GPT</b>;
+  if (m.official === "chatgpt") {
+    // Two files, one shown at a time by the theme: the black and the white lockup, as provided.
+    return (
+      <>
+        <img className="oai-black" src="/brand/OAI_ChatGPT_Lockup_Black.svg" alt="" />
+        <img className="oai-white" src="/brand/OAI_ChatGPT_Lockup_White.svg" alt="" />
+      </>
+    );
+  }
+  return <b className="ai-glyph">{m.caption.slice(0, 3)}</b>;
 }
 
 /**
@@ -27,14 +36,14 @@ export function AiMarks({ verdicts, captions = true }: { verdicts: Verdict[]; ca
         return (
           <span
             key={v.modelId}
-            className={`ai-mark ${v.on ? "on" : "off"}`}
+            className={`ai-mark ${v.on ? "on" : "off"}${m.official ? " official" : ""}`}
             style={v.on ? { color: m.color } : undefined}
             title={v.detail}
           >
             <span className="ai-logo">
               <Logo modelId={v.modelId} label={v.label} />
             </span>
-            {captions && <small>{m.caption}</small>}
+            {captions && <small>{m.official ? (v.on ? "추천" : "추천 안 함") : m.caption}</small>}
           </span>
         );
       })}

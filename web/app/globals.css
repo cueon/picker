@@ -245,7 +245,7 @@ footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line);
 .pickblock { padding-bottom: 6px; }
 .agree { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 4px 32px; font-family: var(--sans); font-size: .78rem; color: var(--muted); }
 /* AI 서비스별 로고: 켜진 것은 그 서비스의 색, 꺼진 것은 회색에 사선 */
-.ai-marks { display: inline-flex; gap: 8px; align-items: flex-start; }
+.ai-marks { display: inline-flex; flex-wrap: wrap; gap: 6px 4px; align-items: flex-start; }
 .ai-mark { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; min-width: 34px; }
 .ai-logo { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; }
 .ai-mark small { font-size: .62rem; line-height: 1.1; white-space: nowrap; font-weight: 600; }
@@ -255,6 +255,22 @@ footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line);
   content: ""; position: absolute; left: -2px; right: -2px; top: 50%; border-top: 2px solid currentColor; transform: rotate(-45deg);
 }
 .ai-mark.off small { opacity: .7; }
+/* ChatGPT 공식 로고: 원본 그대로 두고 흐리게 하거나 사선을 긋지 않는다. 테마에 따라 검정과 흰색 파일 중 하나만 보인다. */
+.ai-mark.official .ai-logo { width: auto; height: 20px; }
+.ai-mark.official .ai-logo img { height: 100%; width: auto; display: block; }
+.ai-mark.official.off .ai-logo { opacity: 1; }
+.ai-mark.official.off .ai-logo::after { content: none; }
+.ai-mark.official small { color: var(--accent); font-weight: 700; }
+.ai-mark.official.off small { color: var(--muted); font-weight: 600; opacity: 1; }
+.ai-logo img.oai-white { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ai-logo img.oai-black { display: none; }
+  :root:not([data-theme="light"]) .ai-logo img.oai-white { display: block; }
+}
+:root[data-theme="dark"] .ai-logo img.oai-black { display: none; }
+:root[data-theme="dark"] .ai-logo img.oai-white { display: block; }
+:root[data-theme="light"] .ai-logo img.oai-white { display: none; }
+:root[data-theme="light"] .ai-logo img.oai-black { display: block; }
 .ai-glyph { font-size: .66rem; font-weight: 800; letter-spacing: -.02em; padding: 2px 3px; border: 1.5px solid currentColor; border-radius: 6px; }
 .agree.all .agree-text { color: var(--accent); font-weight: 700; }
 .agree.some .agree-text { color: var(--muted); }
