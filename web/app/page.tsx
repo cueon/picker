@@ -39,7 +39,7 @@ export default function Home() {
 
       {!searching && (
         <>
-          <h2 className="section">한꺼번에 준비할 때</h2>
+          <h2 className="section">한 번에 준비할 때</h2>
           {list.error ? (
             <ErrorBox message={list.error} onRetry={list.retryable ? list.retry : undefined} />
           ) : !list.data ? (
