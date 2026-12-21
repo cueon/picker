@@ -34,6 +34,7 @@ type fakeGenRank struct {
 	asked    atomic.Int32 // searches by words (the q parameter)
 	down     atomic.Bool
 	listDown atomic.Bool  // the category list route fails
+	matrices atomic.Int32 // matrix calls
 	week     atomic.Value // the week_start the source reports
 }
 
@@ -76,6 +77,14 @@ func newFakeGenRank(t *testing.T, key string) *fakeGenRank {
 				return
 			}
 			io.WriteString(w, list)
+			return
+		}
+		if strings.HasSuffix(r.URL.Path, "/matrix") {
+			f.matrices.Add(1)
+			io.WriteString(w, `{"window":{"from_week":"2026-11-22","to_week":"`+f.week.Load().(string)+`"},
+			  "surfaces":[{"model_id":"openai/gpt-6","name":"GPT","role":"scored","weight":25},{"model_id":"anthropic/claude-5","name":"Claude","role":"scored","weight":19}],
+			  "rows":[{"id":"a","name":"LG전자","cells":[{"model_id":"openai/gpt-6","trials":32,"mentions":4},{"model_id":"anthropic/claude-5","trials":32,"mentions":3}]},
+			          {"id":"b","name":"삼성전자","cells":[{"model_id":"openai/gpt-6","trials":32,"mentions":3},{"model_id":"anthropic/claude-5","trials":32,"mentions":0}]}]}`)
 			return
 		}
 		slug := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/v2/categories/"), "/")[0]
@@ -362,5 +371,37 @@ func TestAWeekCollectedWithoutTheCategoryListGetsItOnTheNextCheck(t *testing.T) 
 	e.refresher.Check(ctx)
 	if gr.lists.Load() != before {
 		t.Fatal("the list must not be fetched again once it is stored")
+	}
+}
+
+func TestCategoryPageShowsHowFarTheAIsAgreeAndKeepsItForTheWeek(t *testing.T) {
+	gr := newFakeGenRank(t, "k")
+	e := setup(t, gr)
+	e.refresher.Check(context.Background())
+
+	_, page := e.get(t, "/api/categories/major")
+	ais := page["ais"].([]any)
+	agreement := page["agreement"].(map[string]any)
+	if len(ais) != 2 || ais[0].(map[string]any)["label"] != "ChatGPT" || ais[1].(map[string]any)["label"] != "Claude" {
+		t.Fatalf("ais = %v", ais)
+	}
+	lg := agreement[match.Key("LG전자")].(map[string]any)
+	samsung := agreement[match.Key("삼성전자")].(map[string]any)
+	if lg["count"].(float64) != 2 || samsung["count"].(float64) != 1 || samsung["total"].(float64) != 2 {
+		t.Fatalf("lg=%v samsung=%v; Claude never named Samsung", lg, samsung)
+	}
+	cells := samsung["cells"].([]any)
+	if cells[1].(map[string]any)["mentions"].(float64) != 0 || cells[1].(map[string]any)["trials"].(float64) != 32 {
+		t.Fatalf("cells = %v", cells)
+	}
+
+	// Visiting again, and after a restart, costs no further matrix call.
+	e.get(t, "/api/categories/major")
+	if err := e.refresher.Reload(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	e.get(t, "/api/categories/major")
+	if gr.matrices.Load() != 1 {
+		t.Fatalf("matrix fetched %d times, want once", gr.matrices.Load())
 	}
 }

@@ -9,6 +9,7 @@ package lookup
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"sync"
@@ -33,11 +34,14 @@ var (
 type Source interface {
 	Rankings(ctx context.Context, key string) (ranking.Category, []byte, error)
 	SearchCategories(ctx context.Context, q string) ([]ranking.CategoryRef, error)
+	Matrix(ctx context.Context, key string) (ranking.Matrix, []byte, error)
 }
 
 // Store saves a fetched ranking into the snapshot being served.
 type Store interface {
 	SaveRaw(ctx context.Context, snapshotID int64, key string, payload []byte) error
+	SaveMatrix(ctx context.Context, snapshotID int64, key string, payload []byte) error
+	Matrix(ctx context.Context, snapshotID int64, key string) ([]byte, bool, error)
 }
 
 // States gives the snapshot being served; *snapshot.Holder implements it.
@@ -105,6 +109,11 @@ type Page struct {
 	// the full ranking could not be fetched right now.
 	Complete bool     `json:"complete"`
 	Leaders  []Leader `json:"leaders"`
+	// AIs and Agreement say how far the AI services agree on each brand of
+	// Picks (keyed by BrandID). They are left out when the matrix is not
+	// available, which never stops the page from showing.
+	AIs       []ranking.AI                 `json:"ais,omitempty"`
+	Agreement map[string]ranking.Agreement `json:"agreement,omitempty"`
 }
 
 func leaders(l []ranking.Leader) []Leader {
@@ -197,8 +206,54 @@ func (s *Service) Category(ctx context.Context, key string) (Page, error) {
 	page := Page{Week: st.Week, PrevWeek: st.PrevWeek, Key: key, Name: cat.Name, Brands: cat.Brands, Picks: []index.Pick{}, Leaders: leaders(cat.Leaders)}
 	if top, stored := st.Index.Top(key, pageSize); stored {
 		page.Picks, page.Complete = top.Picks, true
+		if m, ok := s.matrix(ctx, st, key); ok {
+			page.AIs, page.Agreement = m.AIs(), map[string]ranking.Agreement{}
+			for _, p := range page.Picks {
+				if a, ok := m.For(p.Name); ok {
+					page.Agreement[p.BrandID] = a
+				}
+			}
+		}
 	}
 	return page, nil
+}
+
+// matrix returns what each AI service said about the brands of a category. It
+// comes from storage when it was fetched before this week; otherwise it is
+// fetched once (within the budget, shared between simultaneous visitors) and
+// saved. A page without it is still a good page, so every failure is quiet.
+func (s *Service) matrix(ctx context.Context, st *snapshot.State, key string) (ranking.Matrix, bool) {
+	if raw, ok, err := s.Store.Matrix(ctx, st.SnapshotID, key); err == nil && ok {
+		if m, err := parseMatrix(raw); err == nil {
+			return m, true
+		}
+	}
+	v, _, _ := s.flight.Do("matrix:"+key, func() (any, error) {
+		if !s.Budget.Allow() {
+			return nil, nil
+		}
+		m, raw, err := s.Source.Matrix(ctx, key)
+		if err != nil {
+			s.noteSourceError(err)
+			return nil, nil
+		}
+		if m.Window.ToWeek != "" && m.Window.ToWeek != st.Week {
+			s.Log.Info("matrix is from another week, not used", "key", key, "served", st.Week, "fetched", m.Window.ToWeek)
+			return nil, nil
+		}
+		if err := s.Store.SaveMatrix(ctx, st.SnapshotID, key, raw); err != nil {
+			s.Log.Warn("matrix not saved", "key", key, "err", err)
+		}
+		return m, nil
+	})
+	m, ok := v.(ranking.Matrix)
+	return m, ok
+}
+
+func parseMatrix(raw []byte) (ranking.Matrix, error) {
+	var m ranking.Matrix
+	err := json.Unmarshal(raw, &m)
+	return m, err
 }
 
 // fetch downloads a category that the weekly collection did not cover, saves it

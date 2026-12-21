@@ -130,6 +130,13 @@ export type SearchResult = {
   brands: Brand[];
   limited?: boolean;
 };
+export type AI = { modelId: string; label: string };
+export type Agreement = {
+  count: number;
+  total: number;
+  cells: { model_id: string; trials: number; mentions: number }[];
+};
+
 export type CategoryPage = {
   week: string;
   prevWeek?: string;
@@ -139,6 +146,8 @@ export type CategoryPage = {
   picks: Pick[];
   complete: boolean;
   leaders: Leader[];
+  ais?: AI[];
+  agreement?: Record<string, Agreement>;
 };
 
 export const search = (q: string) =>
