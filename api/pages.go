@@ -38,6 +38,8 @@ func (h *Handler) pageFor(r *http.Request) (pageData, bool) {
 	switch {
 	case p == "/":
 		return h.homePage(), true
+	case p == "/quiz/":
+		return h.quizPage(), true
 	case strings.HasPrefix(p, "/situation/") && strings.Count(p, "/") == 3 && strings.HasSuffix(p, "/"):
 		return h.situationPage(r, strings.Trim(strings.TrimPrefix(p, "/situation/"), "/"))
 	case strings.HasPrefix(p, "/category/") && strings.Count(p, "/") == 3 && strings.HasSuffix(p, "/"):
@@ -117,6 +119,29 @@ func sourceLine(st *snapshot.State) string {
 		s += ", 기준 " + html.EscapeString(st.Week)
 	}
 	return s + `. 순위는 AI가 많이 추천한 정도이며 제품의 품질이나 판매 순위가 아닙니다.`
+}
+
+func (h *Handler) quizPage() pageData {
+	var b strings.Builder
+	b.WriteString(`<h1>오늘의 AI 맞히기</h1>`)
+	b.WriteString(`<p>두 브랜드 중 AI가 더 많이 추천한 쪽을 골라 보는 퀴즈예요. 매일 같은 5문제이고, 새 문제는 한국 시간 자정에 바뀌어요. 정답은 GenRank.com의 이번 주 순위로 확인하고, 푼 결과는 점수만 공유해요.</p>`)
+	if st := h.State.Current(); st != nil {
+		if date, qs := h.todaysQuiz(st); len(qs) > 0 {
+			var names []string
+			for _, q := range qs {
+				names = append(names, html.EscapeString(q.CategoryName))
+			}
+			b.WriteString(`<p>` + html.EscapeString(date) + ` 문제의 카테고리: ` + strings.Join(names, ", ") + `.</p>`)
+		}
+		b.WriteString(`<p>` + sourceLine(st) + `</p>`)
+	}
+	return pageData{
+		shell: "/quiz/index.html",
+		title: "오늘의 AI 맞히기: 어떤 브랜드를 AI가 더 추천할까 | Picker",
+		desc:  "두 브랜드 중 AI가 더 많이 추천한 쪽을 맞히는 매일 5문제 퀴즈. 정답은 GenRank.com의 이번 주 순위입니다.",
+		path:  "/quiz/",
+		body:  b.String(),
+	}
 }
 
 func (h *Handler) situationPage(r *http.Request, id string) (pageData, bool) {
@@ -267,7 +292,7 @@ func (h *Handler) sitemap(w http.ResponseWriter, r *http.Request) {
 			base = m[1]
 		}
 	}
-	paths := []string{"/"}
+	paths := []string{"/", "/quiz/"}
 	for _, sit := range h.Situations {
 		paths = append(paths, "/situation/"+url.PathEscape(sit.ID)+"/")
 	}

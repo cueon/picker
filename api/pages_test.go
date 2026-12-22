@@ -22,6 +22,7 @@ func pagesServer() http.Handler {
 		"index.html":           {Data: []byte(shellHTML)},
 		"situation/index.html": {Data: []byte(shellHTML)},
 		"category/index.html":  {Data: []byte(shellHTML)},
+		"quiz/index.html":      {Data: []byte(shellHTML)},
 	}
 	f := &fakeLookup{asked: map[string][]string{"movie": {"요즘 볼 만한 영화 앱 추천해 줘"}}}
 	return (&Handler{State: fixedState{testState()}, Lookup: f, Web: web, Situations: []situation.Situation{{
@@ -97,5 +98,18 @@ func TestItemLinksOfferAShopOnlyForThingsSoldInShops(t *testing.T) {
 	svc := itemLinks(situation.SituationItem{Label: "영상", Category: "services-streaming"}, "넷플릭스")
 	if strings.Contains(svc, "search.shopping") || !strings.Contains(svc, "genrank.com") {
 		t.Errorf("a service has no shop link: %s", svc)
+	}
+}
+
+func TestQuizPageHasItsOwnTitleTextAndIsInTheSitemap(t *testing.T) {
+	h := pagesServer()
+	body := get(t, h, "/quiz/").Body.String()
+	for _, want := range []string{"<title>오늘의 AI 맞히기", "<h1>오늘의 AI 맞히기</h1>", `rel="canonical" href="https://example.test/quiz/"`, "GenRank.com"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("quiz HTML lacks %q", want)
+		}
+	}
+	if sm := get(t, h, "/sitemap.xml").Body.String(); !strings.Contains(sm, "<loc>https://example.test/quiz/</loc>") {
+		t.Errorf("sitemap lacks the quiz: %s", sm)
 	}
 }
