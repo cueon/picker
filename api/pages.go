@@ -57,6 +57,7 @@ func (h *Handler) homePage() pageData {
 	var b strings.Builder
 	b.WriteString(`<h1>` + html.EscapeString(homeTitle) + `</h1>`)
 	b.WriteString(`<p>이사, 입학, 캠핑처럼 살 게 많을 때 항목마다 AI가 가장 많이 추천한 브랜드를 영수증 모양 체크리스트로 보여 드려요.</p>`)
+	b.WriteString(`<p><a href="/quiz/">오늘의 AI 맞히기</a>: 두 브랜드 중 AI가 더 많이 추천한 쪽을 맞히는 매일 5문제 퀴즈예요. 정답은 GenRank.com의 이번 주 순위입니다.</p>`)
 	b.WriteString(`<h2>상황에 맞게 준비할 때</h2><ul>`)
 	var moved []string
 	for _, sit := range h.Situations {
