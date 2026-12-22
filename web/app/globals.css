@@ -327,3 +327,11 @@ footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line);
 main:has(.paper) ~ .prerender, main:has(.cards) ~ .prerender, main:has(.hit) ~ .prerender { display: none; }
 .srclink { margin-left: 8px; font-size: .78rem; font-weight: 500; color: var(--muted); text-decoration: none; }
 .srclink:hover { text-decoration: underline; }
+
+/* 샀어요 체크 */
+.progress { margin: 10px 0 2px; font-size: .86rem; color: var(--muted); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--muted); text-decoration: underline; cursor: pointer; }
+.bought { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
+.bought input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+.item-title.done .bought span { text-decoration: line-through; color: var(--muted); }
+.moment { margin: -10px 0 20px; }

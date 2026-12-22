@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Footer } from "@/components/Footer";
 import { ErrorBox, Loading } from "@/components/StateViews";
 import { AgreementBadge } from "@/components/AgreementBadge";
@@ -15,6 +15,7 @@ import { favoriteText } from "@/lib/favorite";
 import { shopHref } from "@/lib/shop";
 import { useLoad } from "@/lib/useLoad";
 import { hasConsensus, shareText } from "@/lib/consensus";
+import { countBought, loadBought, saveBought, toggleBought } from "@/lib/bought";
 import { genRankHref, pathSegment } from "@/lib/route";
 import { saveReceiptImage } from "@/lib/saveImage";
 import { shareElementImage } from "@/lib/share";
@@ -25,6 +26,16 @@ function SituationView() {
   const topic = params.get("topic") ?? ""; // a checklist made on the spot for a searched word
   const paper = useRef<HTMLDivElement>(null);
   const { data, error, retryable, retry } = useLoad(() => (topic ? getTopic(topic) : getSituation(id)), topic || id);
+
+  // 샀다고 표시한 항목. 이 브라우저에만 저장해서 다음에 열어도 이어서 볼 수 있다.
+  const listKey = topic ? `topic:${topic}` : id;
+  const [bought, setBought] = useState<string[]>([]);
+  useEffect(() => setBought(loadBought(listKey)), [listKey]);
+  function toggle(label: string) {
+    const next = toggleBought(bought, label);
+    setBought(next);
+    saveBought(listKey, next);
+  }
 
   const card = useRef<HTMLDivElement>(null);
   const [note, setNote] = useState("");
@@ -61,6 +72,21 @@ function SituationView() {
       <div className="paper" ref={paper}>
         <h2>{data.name} 준비물</h2>
         <div className="sub">AI 추천, 기준 {data.week}</div>
+        <div className="progress" role="status">
+          {(() => {
+            const done = countBought(bought, data.items.map((i) => i.label));
+            return done > 0 ? (
+              <>
+                샀어요 {done}/{data.items.length}
+                <button type="button" className="linkbtn" onClick={() => { setBought([]); saveBought(listKey, []); }}>
+                  모두 지우기
+                </button>
+              </>
+            ) : (
+              "산 항목은 체크해 두세요. 이 브라우저에 저장돼서 다음에 이어서 볼 수 있어요."
+            );
+          })()}
+        </div>
 
         {data.favorites.length > 0 && (
           <div className="favorite">
@@ -119,8 +145,11 @@ function SituationView() {
         <hr className="rule" />
         {data.items.map((item) => (
           <div className="item" key={item.label}>
-            <div className="item-title">
-              {item.label}
+            <div className={`item-title${bought.includes(item.label) ? " done" : ""}`}>
+              <label className="bought">
+                <input type="checkbox" checked={bought.includes(item.label)} onChange={() => toggle(item.label)} />
+                <span>{item.label}</span>
+              </label>
               {item.category && (
                 <a className="srclink" href={genRankHref(item.category)} target="_blank" rel="noopener noreferrer">
                   GenRank.com ↗
