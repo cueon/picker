@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { HeroArt } from "@/components/Art";
 import { Footer } from "@/components/Footer";
 import { SearchBox } from "@/components/SearchBox";
 import { ErrorBox, Loading } from "@/components/StateViews";
 import { type Status, getSituations, getStatus } from "@/lib/api";
+import { loadBought } from "@/lib/bought";
 import { useLoad } from "@/lib/useLoad";
 
 export default function Home() {
@@ -16,6 +17,17 @@ export default function Home() {
   const status = useLoad<Status>(() => getStatus().catch(() => ({ ready: true })), "status").data;
 
   const situations = list.data?.situations ?? [];
+
+  // 이전에 샀다고 표시한 개수. 이 브라우저에 저장된 것만 읽는다.
+  const [done, setDone] = useState<Record<string, number>>({});
+  useEffect(() => {
+    const m: Record<string, number> = {};
+    for (const s of list.data?.situations ?? []) {
+      const n = Math.min(loadBought(s.id).length, s.count);
+      if (n > 0) m[s.id] = n;
+    }
+    setDone(m);
+  }, [list.data]);
 
   return (
     <>
@@ -28,6 +40,9 @@ export default function Home() {
         <HeroArt className="hero-art" />
       </div>
       <p className="lead">물건이나 브랜드를 검색하면, AI가 많이 추천한 브랜드를 순위로 보여 드려요.</p>
+      <p className="hint moment">
+        다음 주에 이사하거나 자취를 시작하는 사람이, 사야 할 것을 한 번에 정리하고 브랜드 고민을 끝내고 싶을 때 쓰세요.
+      </p>
 
       {status && !status.ready && (
         <p className="hint" role="status">
@@ -52,7 +67,9 @@ export default function Home() {
                 <a key={s.id} className="card" href={`/situation/${encodeURIComponent(s.id)}/`}>
                   <strong>{s.name}</strong>
                   <span>{s.desc}</span>
-                  <span className="count">{s.count}개 항목</span>
+                  <span className="count">
+                    {s.count}개 항목{done[s.id] ? `, ${done[s.id]}개 샀어요` : ""}
+                  </span>
                 </a>
               ))}
             </div>
