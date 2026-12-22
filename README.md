@@ -14,6 +14,24 @@
 
 순위 데이터는 [GenRank.com](https://www.genrank.com) API를 주 1회 수집한 것입니다. 화면마다 출처와 기준 주차를 표시합니다.
 
+## 쓰는 GenRank.com API 경로
+
+모두 `https://www.genrank.com/api/v2` 아래이고 `Authorization: Bearer <키>`, `language=ko`로 서버에서만 부릅니다.
+
+| 경로 | 쓰는 곳 |
+|---|---|
+| `GET /categories` | 카테고리 목록과 이름, 상위 카테고리. 검색과 상황 체크리스트의 카테고리 이름 찾기 |
+| `GET /categories?q=` | 로컬 이름으로 못 찾은 검색어의 카테고리 이름 검색(한 주 동안 결과를 저장) |
+| `GET /categories/{key}/rankings` | 브랜드 순위. 상황 체크리스트, 카테고리 화면, 브랜드 화면, 지난주 대비 변화 |
+| `GET /categories/{key}/matrix` | AI 서비스별 언급. 로고별 추천 여부, 만장일치와 의견 갈림, 공유 영수증 |
+| `GET /categories/{key}/questions` | AI에게 던진 질문. "아기 태어났어" 같은 말로 체크리스트를 만드는 질문 색인 |
+
+화면에서 보여 주는 순위마다 해당 카테고리의 GenRank.com 페이지(`https://www.genrank.com/en-us/c/<카테고리>`)로 가는 링크를 달고, 측정 주차를 옆에 적습니다.
+
+### 주소
+
+상황과 카테고리는 각자 주소가 있습니다(`/situation/<id>/`, `/category/<키>/`). 서버가 첫 HTML에 그 페이지의 제목, 설명, 순위 글을 미리 넣어 주고(검색엔진과 링크 미리보기용), 스크립트가 실행되면 같은 내용을 화면에 그립니다. `/sitemap.xml`과 `/robots.txt`도 서버가 만듭니다.
+
 ## 구조
 
 ```
