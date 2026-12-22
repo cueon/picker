@@ -1,61 +1,86 @@
 # 상황별 준비물. category 는 GenRank 카테고리 slug 다(2026-12-21 에 /api/v2/categories 로 확인).
 # GenRank 카테고리는 "냉장고"처럼 낱개 품목이 아니라 "대형 가전"처럼 묶음이라, label 에 묶음 안의 대표 품목을 적는다.
 # service: true 는 쇼핑몰에서 사지 않는 항목(구독, 앱)이라 구매 링크를 달지 않는다.
+# anchor 는 그 상황의 기준 날짜 이름(입주일, 입학일)이고, 항목의 lead 는 기준일 며칠 전에 챙기면 좋은지다.
+# lead 는 배송과 설치에 걸리는 시간으로 우리가 정한 권장값이며 GenRank.com 이 말하는 것이 아니다. 0 은 기준일 당일이다.
 # keywords 는 검색창에서 이 상황을 찾게 하는 다른 말이다(이름과 그 일부는 따로 적지 않아도 된다).
 # 이 파일의 category 만 수집하므로 하나를 늘릴 때마다 주 1회 호출이 하나 는다(일반 키 하루 100회 한도).
 - id: living-alone
   name: 자취 시작
   desc: 처음 혼자 살 때 챙길 것
+  anchor: 입주일
   keywords: [자취, 자취생, 원룸, 독립, 혼자 살기]
   items:
     - label: 대형 가전(냉장고, 세탁기)
       category: products-home-appliances-major
+      lead: 28
     - label: 소형 주방가전(전자레인지, 밥솥)
       category: products-home-appliances-small
+      lead: 14
     - label: 청소기
       category: products-home-vacuums
+      lead: 10
     - label: 매트리스
       category: products-home-mattresses
+      lead: 21
     - label: 침구
       category: products-home-bedding
+      lead: 14
     - label: 가구
       category: products-home-furniture
+      lead: 28
     - label: 조명
       category: products-home-lighting
+      lead: 14
     - label: 수납 및 정리용품
       category: products-home-storage
+      lead: 14
     - label: 공기청정기
       category: products-home-air
+      lead: 7
     - label: 정수기
       category: products-home-water-purifiers
+      lead: 14
     - label: 영상 스트리밍
       category: software-entertainment-videostreaming
       service: true
+      lead: 0
 - id: school-start
   name: 입학 준비
   desc: 새 학기를 시작할 때 챙길 것
+  anchor: 입학일
   keywords: [입학, 신학기, 새학기, 개학, 대학생, 신입생]
   items:
     - label: 노트북
       category: products-electronics-computers
+      lead: 30
     - label: 스마트폰과 태블릿
       category: products-electronics-phones
+      lead: 30
     - label: 키보드, 마우스
       category: products-electronics-peripherals
+      lead: 21
     - label: 필기구
       category: products-office-pens
+      lead: 14
     - label: 노트와 다이어리
       category: products-office-notebooks
+      lead: 14
     - label: 신발
       category: products-fashion-shoes
+      lead: 7
 - id: camping-start
   name: 캠핑 입문
   desc: 캠핑을 처음 시작할 때 챙길 것
+  anchor: 첫 캠핑 날
   keywords: [캠핑, 캠린이, 캠핑 장비, 캠핑 시작]
   items:
     - label: 캠핑 장비
       category: products-sports-camping
+      lead: 14
     - label: 그릴과 야외 조리기구
       category: products-home-grills
+      lead: 10
     - label: 보조배터리
       category: products-electronics-power
+      lead: 5

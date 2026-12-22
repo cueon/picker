@@ -13,10 +13,13 @@ import (
 
 // Situation is a life event with a checklist of things to buy.
 type Situation struct {
-	ID    string          `json:"id"`
-	Name  string          `json:"name"`
-	Desc  string          `json:"desc"`
-	Items []SituationItem `json:"-"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Desc string `json:"desc"`
+	// Anchor names the day the situation is about ("입주일", "입학일"). A situation
+	// with an anchor can be laid out on a calendar: each item has a Lead.
+	Anchor string          `json:"anchor,omitempty"`
+	Items  []SituationItem `json:"-"`
 	// Keywords are other words people type for this situation ("자취" for
 	// "자취 시작"), so a search finds the situation as well as single things.
 	Keywords []string `json:"-"`
@@ -34,6 +37,9 @@ type SituationItem struct {
 	Label    string
 	Category string // GenRank category slug
 	Service  bool
+	// Lead is how many days before the anchor day to get this. It is our own
+	// suggestion (delivery and set-up take time), not something GenRank.com says.
+	Lead int
 }
 
 // PicksPerItem is how many brands are shown for each thing to buy.
@@ -49,6 +55,7 @@ type Item struct {
 	Category     string       `json:"category,omitempty"` // GenRank category slug, for a link to its page
 	CategoryName string       `json:"categoryName,omitempty"`
 	Service      bool         `json:"service"`
+	Lead         int          `json:"lead,omitempty"` // days before the anchor day to get it
 	Found        bool         `json:"found"`
 	Picks        []index.Pick `json:"picks"`
 	// Asked is a question the AI services were asked about this category, the
@@ -71,6 +78,7 @@ type Result struct {
 	ID        string     `json:"id"`
 	Name      string     `json:"name"`
 	Desc      string     `json:"desc"`
+	Anchor    string     `json:"anchor,omitempty"` // the day the situation is about, when it has one
 	Items     []Item     `json:"items"`
 	Topic     bool       `json:"topic,omitempty"` // made on the spot from a searched word
 	Basis     string     `json:"basis,omitempty"` // for a topic: how it was found (BasisQuestions)
@@ -117,9 +125,9 @@ const (
 // the snapshot stays in the list with Found=false rather than disappearing, so
 // the screen never silently shows a shorter checklist than the one defined.
 func Build(s Situation, r Ranker) Result {
-	res := Result{ID: s.ID, Name: s.Name, Desc: s.Desc, Topic: s.Topic, Basis: s.Basis, Items: []Item{}, Favorites: []Favorite{}, Unanimous: []Highlight{}, Split: []Highlight{}, Changes: []Change{}}
+	res := Result{ID: s.ID, Name: s.Name, Desc: s.Desc, Anchor: s.Anchor, Topic: s.Topic, Basis: s.Basis, Items: []Item{}, Favorites: []Favorite{}, Unanimous: []Highlight{}, Split: []Highlight{}, Changes: []Change{}}
 	for _, it := range s.Items {
-		item := Item{Label: it.Label, Category: it.Category, Service: it.Service, Picks: []index.Pick{}}
+		item := Item{Label: it.Label, Category: it.Category, Service: it.Service, Lead: it.Lead, Picks: []index.Pick{}}
 		if top, ok := r.Top(it.Category, PicksPerItem); ok && len(top.Picks) > 0 {
 			item.Found = true
 			item.CategoryName = top.Name

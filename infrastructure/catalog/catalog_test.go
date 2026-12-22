@@ -156,3 +156,42 @@ func TestShippedSituationKeywordsFindTheSituations(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadSituationsReadsAnchorAndLead(t *testing.T) {
+	list, err := LoadSituations(write(t, "- id: a\n  name: A\n  anchor: 입주일\n  items:\n    - label: 냉장고\n      category: fridge\n      lead: 28\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if list[0].Anchor != "입주일" || list[0].Items[0].Lead != 28 {
+		t.Fatalf("got %+v", list[0])
+	}
+}
+
+func TestLoadSituationsRejectsABadLead(t *testing.T) {
+	for name, content := range map[string]string{
+		"negative":  "- id: a\n  name: A\n  anchor: d\n  items:\n    - {label: x, category: c, lead: -1}\n",
+		"too long":  "- id: a\n  name: A\n  anchor: d\n  items:\n    - {label: x, category: c, lead: 400}\n",
+		"no anchor": "- id: a\n  name: A\n  items:\n    - {label: x, category: c, lead: 5}\n",
+	} {
+		if _, err := LoadSituations(write(t, content)); err == nil {
+			t.Errorf("%s: want an error", name)
+		}
+	}
+}
+
+func TestShippedSituationsAllHaveALeadAndAnAnchor(t *testing.T) {
+	list, err := LoadSituations("../../data/situations.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range list {
+		if s.Anchor == "" {
+			t.Errorf("%s has no anchor", s.ID)
+		}
+		for _, it := range s.Items {
+			if it.Lead == 0 && !it.Service {
+				t.Errorf("%s: %s has no lead", s.ID, it.Label)
+			}
+		}
+	}
+}

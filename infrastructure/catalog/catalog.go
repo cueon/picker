@@ -47,6 +47,12 @@ func LoadSituations(path string) ([]situation.Situation, error) {
 			if it.Label == "" || it.Category == "" {
 				return nil, fmt.Errorf("%s: situation %q has an item without label or category", path, s.ID)
 			}
+			if it.Lead < 0 || it.Lead > situation.MaxLead {
+				return nil, fmt.Errorf("%s: situation %q item %q has a lead outside 0..%d days", path, s.ID, it.Label, situation.MaxLead)
+			}
+			if it.Lead > 0 && s.Anchor == "" {
+				return nil, fmt.Errorf("%s: situation %q has leads but no anchor", path, s.ID)
+			}
 		}
 	}
 	return list, nil
