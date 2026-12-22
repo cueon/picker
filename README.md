@@ -17,6 +17,12 @@
 
 순위 데이터는 [GenRank.com](https://www.genrank.com) API를 주 1회 수집한 것입니다. 화면마다 출처와 기준 주차를 표시합니다.
 
+## 화면
+
+휴대폰(폭 390px)에서 본 화면입니다. 왼쪽부터 첫 화면, 입학 준비 체크리스트, 말로 적어 만든 체크리스트("아기 태어났어")입니다.
+
+<img src="assets/screenshots/home.jpg" alt="Picker 첫 화면: 상황을 말로 적는 검색창과 예시, 상황 카드" width="240"> <img src="assets/screenshots/situation.jpg" alt="입학 준비 체크리스트: 이번 주 달라진 것, 만장일치와 의견 갈림, 항목별 상위 브랜드" width="240"> <img src="assets/screenshots/topic.jpg" alt="아기 태어났어로 만든 체크리스트: AI 질문에서 찾은 카테고리별 AI 1위" width="240">
+
 ## 쓰는 GenRank.com API 경로
 
 모두 `https://www.genrank.com/api/v2` 아래이고 `Authorization: Bearer <키>`, `language=ko`로 서버에서만 부릅니다.
