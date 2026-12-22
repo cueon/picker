@@ -335,3 +335,4 @@ main:has(.paper) ~ .prerender, main:has(.cards) ~ .prerender, main:has(.hit) ~ .
 .bought input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
 .item-title.done .bought span { text-decoration: line-through; color: var(--muted); }
 .moment { margin: -10px 0 20px; }
+.asked { margin: 0 0 8px; font-size: .84rem; color: var(--muted); line-height: 1.45; }

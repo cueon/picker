@@ -16,6 +16,7 @@ import { shopHref } from "@/lib/shop";
 import { useLoad } from "@/lib/useLoad";
 import { hasConsensus, shareText } from "@/lib/consensus";
 import { countBought, loadBought, saveBought, toggleBought } from "@/lib/bought";
+import { loadSeen, saveSeen, turnover, type Turnover } from "@/lib/seen";
 import { genRankHref, pathSegment } from "@/lib/route";
 import { saveReceiptImage } from "@/lib/saveImage";
 import { shareElementImage } from "@/lib/share";
@@ -36,6 +37,17 @@ function SituationView() {
     setBought(next);
     saveBought(listKey, next);
   }
+
+  // 지난번에 열었을 때와 비교해 1위가 바뀐 항목. 주가 바뀐 뒤 다시 열었을 때만 나온다.
+  const [since, setSince] = useState<{ week: string; list: Turnover[] }>({ week: "", list: [] });
+  useEffect(() => {
+    if (!data || data.items.length === 0 || !listKey) return;
+    const tops: Record<string, string> = {};
+    for (const it of data.items) if (it.found && it.picks.length > 0) tops[it.label] = it.picks[0].name;
+    const prev = loadSeen(listKey);
+    setSince({ week: prev?.week ?? "", list: turnover(prev, { week: data.week, tops }) });
+    if (!prev || prev.week !== data.week) saveSeen(listKey, { week: data.week, tops });
+  }, [data, listKey]);
 
   const card = useRef<HTMLDivElement>(null);
   const [note, setNote] = useState("");
@@ -83,7 +95,7 @@ function SituationView() {
                 </button>
               </>
             ) : (
-              "산 항목은 체크해 두세요. 이 브라우저에 저장돼서 다음에 이어서 볼 수 있어요."
+              "산 항목은 체크해 두세요. 이 브라우저에 저장되고, 다음 주에 다시 열면 바뀐 1위도 알려 드려요."
             );
           })()}
         </div>
@@ -97,6 +109,21 @@ function SituationView() {
                 {data.favorites.slice(1).map((f) => favoriteText(f, data.found)).join(" / ")}
               </div>
             )}
+          </div>
+        )}
+
+        {since.list.length > 0 && (
+          <div className="consensus">
+            <div className="consensus-block">
+              <div className="consensus-title">지난번(기준 {since.week})에 보신 뒤 1위가 바뀐 항목</div>
+              <ul>
+                {since.list.map((t) => (
+                  <li key={t.item}>
+                    {t.item}: {t.from}에서 {t.to}로
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         )}
 
@@ -171,6 +198,7 @@ function SituationView() {
                 </a>
               )}
             </div>
+            {item.asked && item.asked.length > 0 && <div className="asked">AI에게 이렇게 물었어요: “{item.asked[0]}”</div>}
             {item.found ? (
               item.picks.map((p) => (
                 <div className="pickblock" key={p.brandId}>

@@ -57,6 +57,7 @@ export type Highlight = {
 export type SituationItem = {
   label: string;
   category?: string;
+  asked?: string[];
   categoryName?: string;
   service: boolean;
   found: boolean;
