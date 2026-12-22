@@ -13,6 +13,7 @@ import (
 
 	"picker/application/snapshot"
 	"picker/domain/directory"
+	"picker/domain/match"
 	"picker/domain/questions"
 	"picker/domain/ranking"
 	"picker/domain/situation"
@@ -690,5 +691,22 @@ func TestATopicIsTitledWithAllTheWordsKeptAndOpensFromTheOriginalQuery(t *testin
 	_, got, err := svc.Topic(context.Background(), res.Query)
 	if err != nil || got.Name != res.Topic.Word || len(got.Items) != res.Topic.Items {
 		t.Fatalf("checklist = %q with %d items, err %v; want the card's %q with %d", got.Name, len(got.Items), err, res.Topic.Word, res.Topic.Items)
+	}
+}
+
+func TestAWordThatMatchesBrandsAndCategoriesStillGetsTheNearestChecklist(t *testing.T) {
+	svc, h := newTopicService(t, &fakeSource{})
+	h.s.Matcher = match.New([]match.Brand{{ID: "고양이집사", Name: "고양이집사"}}, nil)
+	res, _ := svc.Search(context.Background(), "고양이")
+	if len(res.Brands) == 0 {
+		t.Fatalf("the fixture should match a brand: %+v", res)
+	}
+	if res.Topic == nil || res.Topic.Basis != situation.BasisNearest {
+		t.Fatalf("a word that names categories gets a checklist even when a brand matches: %+v", res.Topic)
+	}
+	// A brand with no category behind it is still not a topic.
+	h.s.Matcher = match.New([]match.Brand{{ID: "쿠쿠전자", Name: "쿠쿠전자"}}, nil)
+	if res, _ := svc.Search(context.Background(), "쿠쿠전자"); res.Topic != nil {
+		t.Fatalf("a brand alone is not a topic: %+v", res.Topic)
 	}
 }
