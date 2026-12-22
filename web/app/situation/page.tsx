@@ -18,6 +18,8 @@ import { hasConsensus, shareText } from "@/lib/consensus";
 import { countBought, loadBought, saveBought, toggleBought } from "@/lib/bought";
 import { loadSeen, saveSeen, turnover, type Turnover } from "@/lib/seen";
 import { genRankHref, pathSegment } from "@/lib/route";
+import { DatePlan } from "@/components/DatePlan";
+import { dayText, loadDay, saveDay, shiftDay, todayLocal } from "@/lib/schedule";
 import { saveReceiptImage } from "@/lib/saveImage";
 import { shareElementImage } from "@/lib/share";
 
@@ -36,6 +38,14 @@ function SituationView() {
     const next = toggleBought(bought, label);
     setBought(next);
     saveBought(listKey, next);
+  }
+
+  // 상황의 기준일(입주일 등). 정해 두면 항목마다 언제까지 챙길지 날짜로 나오고, 이 브라우저에 저장된다.
+  const [day, setDay] = useState("");
+  useEffect(() => setDay(topic ? "" : loadDay(id, todayLocal())), [id, topic]);
+  function chooseDay(next: string) {
+    setDay(next);
+    saveDay(id, next);
   }
 
   // 지난번에 열었을 때와 비교해 1위가 바뀐 항목. 주가 바뀐 뒤 다시 열었을 때만 나온다.
@@ -81,6 +91,7 @@ function SituationView() {
 
   return (
     <>
+      {data.anchor && <DatePlan id={id} anchor={data.anchor} items={data.items} day={day} onDay={chooseDay} />}
       <div className="paper" ref={paper}>
         <h2>{data.name} 준비물</h2>
         <div className="sub">AI 추천, 기준 {data.week}</div>
@@ -192,6 +203,7 @@ function SituationView() {
                 <input type="checkbox" checked={bought.includes(item.label)} onChange={() => toggle(item.label)} />
                 <span>{item.label}</span>
               </label>
+              {day && data.anchor && <span className="due">{dayText(shiftDay(day, -(item.lead ?? 0)))}까지</span>}
               {item.category && (
                 <a className="srclink" href={genRankHref(item.category)} target="_blank" rel="noopener noreferrer">
                   GenRank.com ↗

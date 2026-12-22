@@ -36,7 +36,7 @@ export type Card = {
   coBrands: { id: string; name: string; shared: number }[];
 };
 
-export type SituationSummary = { id: string; name: string; desc: string; count: number };
+export type SituationSummary = { id: string; name: string; desc: string; count: number; anchor?: string };
 export type Pick = {
   rank: number;
   brandId: string;
@@ -61,6 +61,8 @@ export type SituationItem = {
   asked?: string[];
   categoryName?: string;
   service: boolean;
+  /** Days before the anchor day to get it: our own suggestion, not GenRank.com's. */
+  lead?: number;
   found: boolean;
   picks: Pick[];
   agreement?: Record<string, Agreement>;
@@ -71,6 +73,8 @@ export type SituationResult = {
   id: string;
   name: string;
   desc: string;
+  /** The day the situation is about ("입주일"), when it can be laid out on a calendar. */
+  anchor?: string;
   items: SituationItem[];
   found: number;
   /** Made on the spot from a searched word. */

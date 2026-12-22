@@ -353,3 +353,16 @@ main:has(input) ~ .prerender, main:has(.paper) ~ .prerender, main:has(.cards) ~ 
 .quiz-review { display: grid; gap: 6px; }
 .srclink-row { color: var(--muted); font-size: .9rem; }
 .quizcard { border-color: var(--accent); }
+
+/* 날짜를 정하면 준비 일정을 펼치고 캘린더로 넣는 칸 */
+.dateplan { margin: 0 0 18px; padding: 16px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); }
+.dateplan-title { margin: 0; font-size: 1.05rem; letter-spacing: -.01em; }
+.dateplan-lead { margin: 6px 0 12px; color: var(--muted); font-size: .92rem; }
+.dateplan-field { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.dateplan-field input { flex: 1; min-width: 0; font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--field); color: var(--ink); }
+.dateplan-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+.dateplan-list li { padding-left: 12px; border-left: 3px solid var(--accent); }
+.dateplan-day { font-weight: 800; }
+.dateplan-day span { margin-left: 6px; font-weight: 600; font-size: .85rem; color: var(--accent-strong); }
+.dateplan-what { font-size: .92rem; color: var(--muted); margin-top: 2px; }
+.due { margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: .75rem; font-weight: 700; background: var(--tint); color: var(--accent-strong); white-space: nowrap; }
