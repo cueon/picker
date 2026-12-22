@@ -25,7 +25,13 @@ type asset struct {
 // are kept for a year. Everything else (the pages, the icon, the preview image)
 // may change with a deploy under the same name, so the browser keeps a copy but
 // asks every time whether it is still current; the ETag makes that a 304.
-func staticHandler(fsys fs.FS) http.Handler {
+func staticHandler(fsys fs.FS) http.Handler { return staticHandlerWith(fsys, nil) }
+
+// staticHandlerWith is staticHandler plus a page hook: for the pages it knows
+// (the home page, one situation, one category) the hook says what to put into
+// the HTML shell, so the first HTML already holds the page's own title, text and
+// data instead of waiting for the script to fill them in.
+func staticHandlerWith(fsys fs.FS, page func(*http.Request) (pageData, bool)) http.Handler {
 	assets := map[string]asset{}
 	_ = fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
@@ -50,6 +56,24 @@ func staticHandler(fsys fs.FS) http.Handler {
 			return
 		}
 		p := path.Clean("/" + r.URL.Path)
+		if page != nil {
+			if pd, ok := page(r); ok {
+				if pd.redirect != "" {
+					http.Redirect(w, r, pd.redirect, http.StatusMovedPermanently)
+					return
+				}
+				if shell, found := assets[pd.shell]; found {
+					data := render(shell.data, pd)
+					sum := sha256.Sum256(data)
+					h := w.Header()
+					h.Set("ETag", `"`+hex.EncodeToString(sum[:8])+`"`)
+					h.Set("Content-Type", shell.ctype)
+					h.Set("Cache-Control", "no-cache")
+					http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(data))
+					return
+				}
+			}
+		}
 		a, ok := assets[p]
 		if !ok {
 			if index, isDir := assets[path.Join(p, "index.html")]; isDir {

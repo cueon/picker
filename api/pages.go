@@ -1,0 +1,266 @@
+package api
+
+import (
+	"fmt"
+	"html"
+	"io/fs"
+	"net/http"
+	"net/url"
+	"regexp"
+	"sort"
+	"strings"
+
+	"picker/application/snapshot"
+	"picker/domain/situation"
+)
+
+// genRankPage is where a category is shown on GenRank.com, the source of the data.
+func genRankPage(category string) string {
+	return "https://www.genrank.com/en-us/c/" + url.PathEscape(category)
+}
+
+// pageData is what the server adds to an HTML shell of the web UI.
+type pageData struct {
+	shell    string // path of the shell in the web UI, "/index.html"
+	title    string
+	desc     string
+	path     string // the page's own path, for the canonical address
+	body     string // HTML, already escaped
+	redirect string // set instead of the rest to send the visitor to the address with a slash
+}
+
+// pageFor decides whether a request is for a page the server fills in itself.
+// Situations and categories have an address of their own ("/situation/living-alone/"),
+// so each can be opened, shared and indexed by itself. The script of the page
+// still runs and shows the live version; this is what is in the HTML before it does.
+func (h *Handler) pageFor(r *http.Request) (pageData, bool) {
+	p := r.URL.Path
+	switch {
+	case p == "/":
+		return h.homePage(), true
+	case strings.HasPrefix(p, "/situation/") && strings.Count(p, "/") == 3 && strings.HasSuffix(p, "/"):
+		return h.situationPage(r, strings.Trim(strings.TrimPrefix(p, "/situation/"), "/"))
+	case strings.HasPrefix(p, "/category/") && strings.Count(p, "/") == 3 && strings.HasSuffix(p, "/"):
+		return h.categoryPage(r, strings.Trim(strings.TrimPrefix(p, "/category/"), "/"))
+	case (strings.HasPrefix(p, "/situation/") || strings.HasPrefix(p, "/category/")) && strings.Count(p, "/") == 2 && !strings.HasSuffix(p, "/"):
+		return pageData{redirect: p + "/" + queryOf(r)}, true
+	}
+	return pageData{}, false
+}
+
+const homeTitle = "Picker: 뭐 사지? AI한테 물어봐요"
+
+func (h *Handler) homePage() pageData {
+	st := h.State.Current()
+	var b strings.Builder
+	b.WriteString(`<h1>` + html.EscapeString(homeTitle) + `</h1>`)
+	b.WriteString(`<p>이사, 입학, 캠핑처럼 살 게 많을 때 항목마다 AI가 가장 많이 추천한 브랜드를 영수증 모양 체크리스트로 보여 드려요.</p>`)
+	b.WriteString(`<h2>상황에 맞게 준비할 때</h2><ul>`)
+	for _, sit := range h.Situations {
+		b.WriteString(`<li><a href="/situation/` + url.PathEscape(sit.ID) + `/">` + html.EscapeString(sit.Name) + `</a>: ` + html.EscapeString(sit.Desc))
+		fmt.Fprintf(&b, ", %d개 항목", len(sit.Items))
+		if st != nil {
+			if tops := topNames(situation.Build(sit, st.Index)); tops != "" {
+				b.WriteString(". 항목별 AI 1위: " + html.EscapeString(tops))
+			}
+		}
+		b.WriteString(`</li>`)
+	}
+	b.WriteString(`</ul>`)
+	b.WriteString(`<p>물건, 카테고리, 브랜드를 검색하면 AI가 많이 추천한 순서로 보여 드려요.`)
+	b.WriteString(sourceLine(st) + `</p>`)
+	return pageData{shell: "/index.html", title: homeTitle, path: "/", body: b.String()}
+}
+
+// topNames lists the first-ranked brand of each found item: "노트북 LG 그램, 필기구 라미 사파리".
+func topNames(res situation.Result) string {
+	var parts []string
+	for _, it := range res.Items {
+		if it.Found && len(it.Picks) > 0 {
+			parts = append(parts, it.Label+" "+it.Picks[0].Name)
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+func sourceLine(st *snapshot.State) string {
+	s := ` 출처: <a href="https://www.genrank.com/">GenRank.com</a>`
+	if st != nil && st.Week != "" {
+		s += ", 기준 " + html.EscapeString(st.Week)
+	}
+	return s + `. 순위는 AI가 많이 추천한 정도이며 제품의 품질이나 판매 순위가 아닙니다.`
+}
+
+func (h *Handler) situationPage(r *http.Request, id string) (pageData, bool) {
+	st := h.State.Current()
+	if st == nil {
+		return pageData{}, false
+	}
+	for _, sit := range h.Situations {
+		if sit.ID != id {
+			continue
+		}
+		res, _ := h.withAgreement(r.Context(), sit, situation.Build(sit, st.Index), dataMaxAge)
+		var b strings.Builder
+		b.WriteString(`<h1>` + html.EscapeString(sit.Name) + ` 준비물</h1>`)
+		b.WriteString(`<p>` + html.EscapeString(sit.Desc) + `. 항목마다 AI가 많이 추천한 브랜드 상위 3개입니다. 기준 ` + html.EscapeString(st.Week) + `.</p>`)
+		if len(res.Unanimous) > 0 || len(res.Split) > 0 {
+			b.WriteString(`<h2>AI끼리 얼마나 일치하나</h2><ul>`)
+			for _, hl := range res.Unanimous {
+				fmt.Fprintf(&b, "<li>%s: %s, AI %d곳 모두 추천</li>", html.EscapeString(hl.Item), html.EscapeString(hl.Name), hl.Total)
+			}
+			for _, hl := range res.Split {
+				fmt.Fprintf(&b, "<li>%s: %s, AI %d곳 중 %d곳만 추천</li>", html.EscapeString(hl.Item), html.EscapeString(hl.Name), hl.Total, hl.Count)
+			}
+			b.WriteString(`</ul>`)
+		}
+		for i, it := range res.Items {
+			b.WriteString(`<h2>` + html.EscapeString(it.Label) + `</h2>`)
+			if !it.Found {
+				b.WriteString(`<p>이번 주 순위를 아직 불러오지 못했어요.</p>`)
+				continue
+			}
+			b.WriteString(`<ol>`)
+			for _, p := range it.Picks {
+				fmt.Fprintf(&b, "<li>%d위 %s</li>", p.Rank, html.EscapeString(p.Name))
+			}
+			b.WriteString(`</ol>`)
+			if i < len(sit.Items) {
+				b.WriteString(`<p><a href="` + genRankPage(sit.Items[i].Category) + `">GenRank.com에서 이 카테고리 순위 보기</a></p>`)
+			}
+		}
+		b.WriteString(`<p>` + sourceLine(st) + `</p>`)
+		desc := sit.Desc + ". 항목마다 AI가 많이 추천한 브랜드: " + topNames(res) + ". 데이터 출처: GenRank.com"
+		return pageData{shell: "/situation/index.html", title: sit.Name + " 준비물: AI가 많이 추천한 브랜드 | Picker", desc: clip(desc, 150), path: "/situation/" + url.PathEscape(sit.ID) + "/", body: b.String()}, true
+	}
+	return pageData{}, false
+}
+
+func (h *Handler) categoryPage(r *http.Request, key string) (pageData, bool) {
+	if h.Lookup == nil {
+		return pageData{}, false
+	}
+	pg, err := h.Lookup.Category(r.Context(), key)
+	if err != nil {
+		return pageData{}, false
+	}
+	var b strings.Builder
+	b.WriteString(`<h1>` + html.EscapeString(pg.Name) + ` AI 추천 브랜드 순위</h1>`)
+	b.WriteString(`<p>AI가 많이 추천한 순서입니다. 기준 ` + html.EscapeString(pg.Week) + `. 순위가 있는 브랜드 ` + fmt.Sprint(pg.Brands) + `개.</p><ol>`)
+	var top []string
+	if pg.Complete {
+		for _, p := range pg.Picks {
+			fmt.Fprintf(&b, "<li>%d위 %s</li>", p.Rank, html.EscapeString(p.Name))
+			if len(top) < 3 {
+				top = append(top, fmt.Sprintf("%d위 %s", p.Rank, p.Name))
+			}
+		}
+	} else {
+		for _, l := range pg.Leaders {
+			fmt.Fprintf(&b, "<li>%d위 %s</li>", l.Rank, html.EscapeString(l.Name))
+			top = append(top, fmt.Sprintf("%d위 %s", l.Rank, l.Name))
+		}
+	}
+	b.WriteString(`</ol><p><a href="` + genRankPage(pg.Key) + `">GenRank.com에서 이 카테고리 순위 보기</a>.`)
+	b.WriteString(` 출처: GenRank.com, 기준 ` + html.EscapeString(pg.Week) + `.</p>`)
+	desc := pg.Name + ": AI가 많이 추천한 브랜드 " + strings.Join(top, ", ") + ". 기준 " + pg.Week + ". 데이터 출처: GenRank.com"
+	return pageData{shell: "/category/index.html", title: pg.Name + " AI 추천 브랜드 순위 | Picker", desc: clip(desc, 150), path: "/category/" + url.PathEscape(pg.Key) + "/", body: b.String()}, true
+}
+
+// clip shortens s to n letters for a search result snippet.
+func clip(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return string(r[:n-1]) + "…"
+}
+
+var (
+	reTitle   = regexp.MustCompile(`<title>[^<]*</title>`)
+	reDesc    = regexp.MustCompile(`<meta name="description" content="[^"]*"/>`)
+	reOGTitle = regexp.MustCompile(`<meta property="og:title" content="[^"]*"/>`)
+	reOGDesc  = regexp.MustCompile(`<meta property="og:description" content="[^"]*"/>`)
+	reTwTitle = regexp.MustCompile(`<meta name="twitter:title" content="[^"]*"/>`)
+	reTwDesc  = regexp.MustCompile(`<meta name="twitter:description" content="[^"]*"/>`)
+	reOGImage = regexp.MustCompile(`<meta property="og:image" content="([^"]*)/og\.png"/>`)
+)
+
+// render puts the page's own title, description, canonical address and text
+// into the shell. A part the shell does not have is left alone.
+func render(shell []byte, pd pageData) []byte {
+	s := string(shell)
+	if pd.title != "" {
+		t := html.EscapeString(pd.title)
+		s = reTitle.ReplaceAllLiteralString(s, "<title>"+t+"</title>")
+		s = reOGTitle.ReplaceAllLiteralString(s, `<meta property="og:title" content="`+t+`"/>`)
+		s = reTwTitle.ReplaceAllLiteralString(s, `<meta name="twitter:title" content="`+t+`"/>`)
+	}
+	if pd.desc != "" {
+		d := html.EscapeString(pd.desc)
+		s = reDesc.ReplaceAllLiteralString(s, `<meta name="description" content="`+d+`"/>`)
+		s = reOGDesc.ReplaceAllLiteralString(s, `<meta property="og:description" content="`+d+`"/>`)
+		s = reTwDesc.ReplaceAllLiteralString(s, `<meta name="twitter:description" content="`+d+`"/>`)
+	}
+	// The site's own address is already in the shell, in the preview image, so it is not configured twice.
+	if m := reOGImage.FindStringSubmatch(s); m != nil && pd.path != "" {
+		canonical := html.EscapeString(m[1] + pd.path)
+		s = strings.Replace(s, "</head>", `<link rel="canonical" href="`+canonical+`"/><meta property="og:url" content="`+canonical+`"/></head>`, 1)
+	}
+	if pd.body != "" {
+		if i := strings.LastIndex(s, "</body>"); i >= 0 {
+			s = s[:i] + `<section id="prerender" class="prerender">` + pd.body + `</section>` + s[i:]
+		}
+	}
+	return []byte(s)
+}
+
+// sitemap lists the pages that have an address of their own.
+func (h *Handler) sitemap(w http.ResponseWriter, r *http.Request) {
+	base := ""
+	if shell, err := fsReadShell(h); err == nil {
+		if m := reOGImage.FindStringSubmatch(string(shell)); m != nil {
+			base = m[1]
+		}
+	}
+	paths := []string{"/"}
+	for _, sit := range h.Situations {
+		paths = append(paths, "/situation/"+url.PathEscape(sit.ID)+"/")
+	}
+	if st := h.State.Current(); st != nil && st.Directory != nil {
+		var keys []string
+		for _, c := range st.Directory.Categories() {
+			if _, ok := st.Index.Top(c.Key, 1); ok {
+				keys = append(keys, c.Key)
+			}
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			paths = append(paths, "/category/"+url.PathEscape(k)+"/")
+		}
+	}
+	var b strings.Builder
+	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n" + `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">` + "\n")
+	for _, p := range paths {
+		b.WriteString("<url><loc>" + html.EscapeString(base+p) + "</loc></url>\n")
+	}
+	b.WriteString("</urlset>\n")
+	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	w.Write([]byte(b.String()))
+}
+
+func (h *Handler) robots(w http.ResponseWriter, r *http.Request) {
+	base := ""
+	if shell, err := fsReadShell(h); err == nil {
+		if m := reOGImage.FindStringSubmatch(string(shell)); m != nil {
+			base = m[1]
+		}
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	fmt.Fprintf(w, "User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: %s/sitemap.xml\n", base)
+}
+
+// fsReadShell reads the home page shell, where the site's own address is found.
+func fsReadShell(h *Handler) ([]byte, error) { return fs.ReadFile(h.Web, "index.html") }

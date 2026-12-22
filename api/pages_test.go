@@ -1,0 +1,90 @@
+package api
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"picker/domain/situation"
+)
+
+const shellHTML = `<!DOCTYPE html><html><head><title>Picker: 뭐 사지? AI한테 물어봐요</title>` +
+	`<meta name="description" content="기본 설명"/>` +
+	`<meta property="og:title" content="Picker: 뭐 사지? AI한테 물어봐요"/>` +
+	`<meta property="og:description" content="기본 설명"/>` +
+	`<meta property="og:image" content="https://example.test/og.png"/>` +
+	`<meta name="twitter:title" content="Picker: 뭐 사지? AI한테 물어봐요"/>` +
+	`<meta name="twitter:description" content="기본 설명"/></head><body><main></main></body></html>`
+
+func pagesServer() http.Handler {
+	web := fstest.MapFS{
+		"index.html":           {Data: []byte(shellHTML)},
+		"situation/index.html": {Data: []byte(shellHTML)},
+		"category/index.html":  {Data: []byte(shellHTML)},
+	}
+	f := &fakeLookup{}
+	return (&Handler{State: fixedState{testState()}, Lookup: f, Web: web, Situations: []situation.Situation{{
+		ID: "move", Name: "자취 시작", Desc: "처음 혼자 살 때 챙길 것",
+		Items: []situation.SituationItem{{Label: "영상", Category: "movie"}},
+	}}}).Routes()
+}
+
+func TestHomeHTMLAlreadyHoldsTheSituationsAndTheSource(t *testing.T) {
+	rec := get(t, pagesServer(), "/")
+	body := rec.Body.String()
+	for _, want := range []string{`id="prerender"`, `href="/situation/move/"`, "자취 시작", "영상 넷플릭스", "GenRank.com", `rel="canonical" href="https://example.test/"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("home HTML lacks %q", want)
+		}
+	}
+}
+
+func TestASituationHasItsOwnAddressTitleAndText(t *testing.T) {
+	rec := get(t, pagesServer(), "/situation/move/")
+	body := rec.Body.String()
+	if rec.Code != 200 {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	for _, want := range []string{
+		"<title>자취 시작 준비물", `og:title" content="자취 시작 준비물`, "<h1>자취 시작 준비물</h1>", "1위 넷플릭스",
+		`https://www.genrank.com/en-us/c/movie`, `rel="canonical" href="https://example.test/situation/move/"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("situation HTML lacks %q", want)
+		}
+	}
+	if strings.Contains(body, "기본 설명") {
+		t.Errorf("the default description must be replaced")
+	}
+	if rec := get(t, pagesServer(), "/situation/nope/"); rec.Code != http.StatusNotFound {
+		t.Errorf("unknown situation = %d, want 404", rec.Code)
+	}
+}
+
+func TestAddressWithoutSlashRedirectsAndKeepsTheQuery(t *testing.T) {
+	rec := get(t, pagesServer(), "/situation/move?x=1")
+	if rec.Code != http.StatusMovedPermanently || rec.Header().Get("Location") != "/situation/move/?x=1" {
+		t.Fatalf("code=%d location=%q", rec.Code, rec.Header().Get("Location"))
+	}
+}
+
+func TestTheOldQueryAddressesStillOpenTheShell(t *testing.T) {
+	rec := get(t, pagesServer(), "/situation/?id=move")
+	if rec.Code != 200 || strings.Contains(rec.Body.String(), "prerender") {
+		t.Fatalf("the shell is served as it is: %d", rec.Code)
+	}
+}
+
+func TestSitemapAndRobots(t *testing.T) {
+	h := pagesServer()
+	sm := get(t, h, "/sitemap.xml").Body.String()
+	for _, want := range []string{"<loc>https://example.test/</loc>", "<loc>https://example.test/situation/move/</loc>"} {
+		if !strings.Contains(sm, want) {
+			t.Errorf("sitemap lacks %q: %s", want, sm)
+		}
+	}
+	if rb := get(t, h, "/robots.txt").Body.String(); !strings.Contains(rb, "Sitemap: https://example.test/sitemap.xml") {
+		t.Errorf("robots = %q", rb)
+	}
+}

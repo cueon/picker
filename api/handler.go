@@ -58,7 +58,9 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("GET /api/brands/{id}", h.brand)
 	mux.HandleFunc("POST /api/receipt", h.receipt)
 	if h.Web != nil {
-		mux.Handle("/", staticHandler(h.Web))
+		mux.HandleFunc("GET /sitemap.xml", h.sitemap)
+		mux.HandleFunc("GET /robots.txt", h.robots)
+		mux.Handle("/", staticHandlerWith(h.Web, h.pageFor))
 	}
 	return mux
 }

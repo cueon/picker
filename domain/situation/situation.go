@@ -45,6 +45,7 @@ type Ranker interface {
 
 type Item struct {
 	Label        string       `json:"label"`
+	Category     string       `json:"category,omitempty"` // GenRank category slug, for a link to its page
 	CategoryName string       `json:"categoryName,omitempty"`
 	Service      bool         `json:"service"`
 	Found        bool         `json:"found"`
@@ -112,7 +113,7 @@ const (
 func Build(s Situation, r Ranker) Result {
 	res := Result{ID: s.ID, Name: s.Name, Desc: s.Desc, Topic: s.Topic, Basis: s.Basis, Items: []Item{}, Favorites: []Favorite{}, Unanimous: []Highlight{}, Split: []Highlight{}}
 	for _, it := range s.Items {
-		item := Item{Label: it.Label, Service: it.Service, Picks: []index.Pick{}}
+		item := Item{Label: it.Label, Category: it.Category, Service: it.Service, Picks: []index.Pick{}}
 		if top, ok := r.Top(it.Category, PicksPerItem); ok && len(top.Picks) > 0 {
 			item.Found = true
 			item.CategoryName = top.Name
