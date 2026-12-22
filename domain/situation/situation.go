@@ -4,6 +4,7 @@
 package situation
 
 import (
+	"fmt"
 	"sort"
 
 	"picker/domain/index"
@@ -72,6 +73,8 @@ type Result struct {
 	Basis     string     `json:"basis,omitempty"` // for a topic: how it was found (BasisQuestions)
 	Found     int        `json:"found"`           // items that have a ranking this week
 	Favorites []Favorite `json:"favorites"`
+	// Changes is what moved since the previous edition, among the shown picks.
+	Changes []Change `json:"changes"`
 
 	// What the AI services agree and disagree on, once the matrices are known.
 	AIs            []ranking.AI `json:"ais,omitempty"`
@@ -111,7 +114,7 @@ const (
 // the snapshot stays in the list with Found=false rather than disappearing, so
 // the screen never silently shows a shorter checklist than the one defined.
 func Build(s Situation, r Ranker) Result {
-	res := Result{ID: s.ID, Name: s.Name, Desc: s.Desc, Topic: s.Topic, Basis: s.Basis, Items: []Item{}, Favorites: []Favorite{}, Unanimous: []Highlight{}, Split: []Highlight{}}
+	res := Result{ID: s.ID, Name: s.Name, Desc: s.Desc, Topic: s.Topic, Basis: s.Basis, Items: []Item{}, Favorites: []Favorite{}, Unanimous: []Highlight{}, Split: []Highlight{}, Changes: []Change{}}
 	for _, it := range s.Items {
 		item := Item{Label: it.Label, Category: it.Category, Service: it.Service, Picks: []index.Pick{}}
 		if top, ok := r.Top(it.Category, PicksPerItem); ok && len(top.Picks) > 0 {
@@ -123,6 +126,7 @@ func Build(s Situation, r Ranker) Result {
 		res.Items = append(res.Items, item)
 	}
 	res.Favorites = favorites(res.Items)
+	res.Changes = changes(res.Items)
 	return res
 }
 
@@ -226,4 +230,65 @@ func capped(h []Highlight) []Highlight {
 		h = h[:maxHighlights]
 	}
 	return h
+}
+
+// Change is a shown pick whose rank moved since the previous edition.
+type Change struct {
+	Item     string        `json:"item"`
+	Name     string        `json:"name"`
+	Rank     int           `json:"rank"`
+	PrevRank int           `json:"prevRank,omitempty"` // 0 when it was not ranked before
+	Trend    ranking.Trend `json:"trend"`
+}
+
+// MaxChanges is how many changes are listed, so the list stays a glance.
+const MaxChanges = 5
+
+// changes lists the picks that rose, fell or are new, a new first place first,
+// then the biggest moves. Ties keep the order of the checklist, so the list is
+// the same on every request.
+func changes(items []Item) []Change {
+	out := []Change{}
+	for _, it := range items {
+		for _, p := range it.Picks {
+			if p.Trend == ranking.TrendUp || p.Trend == ranking.TrendDown || p.Trend == ranking.TrendNew {
+				out = append(out, Change{Item: it.Label, Name: p.Name, Rank: p.Rank, PrevRank: p.PrevRank, Trend: p.Trend})
+			}
+		}
+	}
+	weight := func(c Change) int {
+		w := 0
+		if c.Rank == 1 {
+			w += 100
+		}
+		if c.PrevRank > 0 {
+			d := c.PrevRank - c.Rank
+			if d < 0 {
+				d = -d
+			}
+			w += d
+		} else {
+			w += 3
+		}
+		return w
+	}
+	sort.SliceStable(out, func(a, b int) bool { return weight(out[a]) > weight(out[b]) })
+	if len(out) > MaxChanges {
+		out = out[:MaxChanges]
+	}
+	return out
+}
+
+// ChangeText says a change in a sentence: "지난주 4위에서 3위로 올랐어요".
+func ChangeText(c Change) string {
+	switch {
+	case c.Trend == ranking.TrendNew:
+		return "이번 주 새로 순위에 올랐어요"
+	case c.Trend == ranking.TrendUp && c.Rank == 1:
+		return fmt.Sprintf("지난주 %d위에서 1위로 올라 1위가 바뀌었어요", c.PrevRank)
+	case c.Trend == ranking.TrendUp:
+		return fmt.Sprintf("지난주 %d위에서 %d위로 올랐어요", c.PrevRank, c.Rank)
+	default:
+		return fmt.Sprintf("지난주 %d위에서 %d위로 내려갔어요", c.PrevRank, c.Rank)
+	}
 }

@@ -33,7 +33,7 @@ func pagesServer() http.Handler {
 func TestHomeHTMLAlreadyHoldsTheSituationsAndTheSource(t *testing.T) {
 	rec := get(t, pagesServer(), "/")
 	body := rec.Body.String()
-	for _, want := range []string{`id="prerender"`, `href="/situation/move/"`, "자취 시작", "영상 넷플릭스", "GenRank.com", `rel="canonical" href="https://example.test/"`} {
+	for _, want := range []string{`id="prerender"`, `href="/situation/move/"`, "자취 시작", "영상 AI 1위: 넷플릭스", "https://www.genrank.com/en-us/c/movie", "이 브라우저에 저장", `rel="canonical" href="https://example.test/"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("home HTML lacks %q", want)
 		}
@@ -86,5 +86,16 @@ func TestSitemapAndRobots(t *testing.T) {
 	}
 	if rb := get(t, h, "/robots.txt").Body.String(); !strings.Contains(rb, "Sitemap: https://example.test/sitemap.xml") {
 		t.Errorf("robots = %q", rb)
+	}
+}
+
+func TestItemLinksOfferAShopOnlyForThingsSoldInShops(t *testing.T) {
+	shop := itemLinks(situation.SituationItem{Label: "노트북", Category: "products-electronics-computers"}, "LG 그램")
+	if !strings.Contains(shop, "search.shopping.naver.com") || !strings.Contains(shop, "genrank.com/en-us/c/products-electronics-computers") {
+		t.Errorf("a product gets both links: %s", shop)
+	}
+	svc := itemLinks(situation.SituationItem{Label: "영상", Category: "services-streaming"}, "넷플릭스")
+	if strings.Contains(svc, "search.shopping") || !strings.Contains(svc, "genrank.com") {
+		t.Errorf("a service has no shop link: %s", svc)
 	}
 }

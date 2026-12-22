@@ -56,17 +56,34 @@ func (h *Handler) homePage() pageData {
 	b.WriteString(`<h1>` + html.EscapeString(homeTitle) + `</h1>`)
 	b.WriteString(`<p>이사, 입학, 캠핑처럼 살 게 많을 때 항목마다 AI가 가장 많이 추천한 브랜드를 영수증 모양 체크리스트로 보여 드려요.</p>`)
 	b.WriteString(`<h2>상황에 맞게 준비할 때</h2><ul>`)
+	var moved []string
 	for _, sit := range h.Situations {
 		b.WriteString(`<li><a href="/situation/` + url.PathEscape(sit.ID) + `/">` + html.EscapeString(sit.Name) + `</a>: ` + html.EscapeString(sit.Desc))
 		fmt.Fprintf(&b, ", %d개 항목", len(sit.Items))
 		if st != nil {
-			if tops := topNames(situation.Build(sit, st.Index)); tops != "" {
-				b.WriteString(". 항목별 AI 1위: " + html.EscapeString(tops))
+			res := situation.Build(sit, st.Index)
+			b.WriteString(`<ul>`)
+			for i, it := range res.Items {
+				if !it.Found || len(it.Picks) == 0 || i >= len(sit.Items) {
+					continue
+				}
+				b.WriteString(`<li>` + html.EscapeString(it.Label) + ` AI 1위: ` + html.EscapeString(it.Picks[0].Name) + itemLinks(sit.Items[i], it.Picks[0].Name) + `</li>`)
+			}
+			b.WriteString(`</ul>`)
+			for _, c := range res.Changes {
+				moved = append(moved, "<li>"+html.EscapeString(c.Item+" "+c.Name)+": "+situation.ChangeText(c)+"</li>")
 			}
 		}
 		b.WriteString(`</li>`)
 	}
 	b.WriteString(`</ul>`)
+	if len(moved) > 0 {
+		if len(moved) > situation.MaxChanges {
+			moved = moved[:situation.MaxChanges]
+		}
+		b.WriteString(`<h2>이번 주 달라진 것</h2><ul>` + strings.Join(moved, "") + `</ul>`)
+	}
+	b.WriteString(`<p>체크리스트의 항목을 샀다고 표시하면 이 브라우저에 저장되어, 다음에 열어도 이어서 볼 수 있어요.</p>`)
 	b.WriteString(`<p>물건, 카테고리, 브랜드를 검색하면 AI가 많이 추천한 순서로 보여 드려요.`)
 	b.WriteString(sourceLine(st) + `</p>`)
 	return pageData{shell: "/index.html", title: homeTitle, path: "/", body: b.String()}
@@ -81,6 +98,17 @@ func topNames(res situation.Result) string {
 		}
 	}
 	return strings.Join(parts, ", ")
+}
+
+// itemLinks are the two things to do next with a pick: look for it in a shop
+// (only for things that are sold in shops), and see its category on GenRank.com.
+func itemLinks(item situation.SituationItem, brand string) string {
+	out := " ("
+	if strings.HasPrefix(item.Category, "products-") {
+		q := url.Values{"query": {brand + " " + item.Label}}
+		out += `<a href="https://search.shopping.naver.com/search/all?` + html.EscapeString(q.Encode()) + `">사러 가기</a>, `
+	}
+	return out + `<a href="` + genRankPage(item.Category) + `">GenRank.com</a>)`
 }
 
 func sourceLine(st *snapshot.State) string {
@@ -114,6 +142,14 @@ func (h *Handler) situationPage(r *http.Request, id string) (pageData, bool) {
 			}
 			b.WriteString(`</ul>`)
 		}
+		if len(res.Changes) > 0 {
+			b.WriteString(`<h2>이번 주 달라진 것</h2><ul>`)
+			for _, c := range res.Changes {
+				b.WriteString("<li>" + html.EscapeString(c.Item+" "+c.Name) + ": " + situation.ChangeText(c) + "</li>")
+			}
+			b.WriteString(`</ul>`)
+		}
+		b.WriteString(`<p>항목을 샀다고 체크하면 이 브라우저에 저장되어 다음에 이어서 볼 수 있어요.</p>`)
 		for i, it := range res.Items {
 			b.WriteString(`<h2>` + html.EscapeString(it.Label) + `</h2>`)
 			if !it.Found {
@@ -122,7 +158,12 @@ func (h *Handler) situationPage(r *http.Request, id string) (pageData, bool) {
 			}
 			b.WriteString(`<ol>`)
 			for _, p := range it.Picks {
-				fmt.Fprintf(&b, "<li>%d위 %s</li>", p.Rank, html.EscapeString(p.Name))
+				links := ""
+				if i < len(sit.Items) && strings.HasPrefix(sit.Items[i].Category, "products-") {
+					q := url.Values{"query": {p.Name + " " + sit.Items[i].Label}}
+					links = ` (<a href="https://search.shopping.naver.com/search/all?` + html.EscapeString(q.Encode()) + `">사러 가기</a>)`
+				}
+				fmt.Fprintf(&b, "<li>%d위 %s%s</li>", p.Rank, html.EscapeString(p.Name), links)
 			}
 			b.WriteString(`</ol>`)
 			if i < len(sit.Items) {
