@@ -49,11 +49,11 @@ export default function Home() {
           ) : (
             <div className="cards">
               {situations.map((s) => (
-                <Link key={s.id} className="card" href={`/situation/?id=${encodeURIComponent(s.id)}`}>
+                <a key={s.id} className="card" href={`/situation/${encodeURIComponent(s.id)}/`}>
                   <strong>{s.name}</strong>
                   <span>{s.desc}</span>
                   <span className="count">{s.count}개 항목</span>
-                </Link>
+                </a>
               ))}
             </div>
           )}

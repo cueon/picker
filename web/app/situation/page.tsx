@@ -15,12 +15,13 @@ import { favoriteText } from "@/lib/favorite";
 import { shopHref } from "@/lib/shop";
 import { useLoad } from "@/lib/useLoad";
 import { hasConsensus, shareText } from "@/lib/consensus";
+import { genRankHref, pathSegment } from "@/lib/route";
 import { saveReceiptImage } from "@/lib/saveImage";
 import { shareElementImage } from "@/lib/share";
 
 function SituationView() {
   const params = useSearchParams();
-  const id = params.get("id") ?? "";
+  const id = params.get("id") || pathSegment("situation");
   const topic = params.get("topic") ?? ""; // a checklist made on the spot for a searched word
   const paper = useRef<HTMLDivElement>(null);
   const { data, error, retryable, retry } = useLoad(() => (topic ? getTopic(topic) : getSituation(id)), topic || id);
@@ -118,7 +119,14 @@ function SituationView() {
         <hr className="rule" />
         {data.items.map((item) => (
           <div className="item" key={item.label}>
-            <div className="item-title">{item.label}</div>
+            <div className="item-title">
+              {item.label}
+              {item.category && (
+                <a className="srclink" href={genRankHref(item.category)} target="_blank" rel="noopener noreferrer">
+                  GenRank.com ↗
+                </a>
+              )}
+            </div>
             {item.found ? (
               item.picks.map((p) => (
                 <div className="pickblock" key={p.brandId}>

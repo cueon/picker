@@ -72,13 +72,13 @@ export function SearchBox({ onActive }: { onActive?: (active: boolean) => void }
         {q && !error && data && !typing && (
           <>
             {(data.situations ?? []).map((sit) => (
-              <Link key={sit.id} className="hit situation-hit" href={`/situation/?id=${encodeURIComponent(sit.id)}`}>
+              <a key={sit.id} className="hit situation-hit" href={`/situation/${encodeURIComponent(sit.id)}/`}>
                 <span className="hit-tag">상황 체크리스트</span>
                 <strong>{sit.name} 준비물</strong>
                 <span className="hit-sub">
                   {sit.desc}, {sit.items}가지를 AI 추천으로 한 번에 보여 드려요
                 </span>
-              </Link>
+              </a>
             ))}
             {data.topic && (
               <Link className="hit situation-hit" href={`/situation/?topic=${encodeURIComponent(data.query)}`}>
@@ -88,7 +88,7 @@ export function SearchBox({ onActive }: { onActive?: (active: boolean) => void }
               </Link>
             )}
             {data.categories.map((c) => (
-              <Link key={c.key} className="hit" href={`/category/?key=${encodeURIComponent(c.key)}`}>
+              <a key={c.key} className="hit" href={`/category/${encodeURIComponent(c.key)}/`}>
                 <strong>{c.name}</strong>
                 <span className="hit-sub">
                   {c.via === "question" ? "비슷한 질문으로 찾았어요, " : ""}순위 있는 브랜드 {c.brands.toLocaleString("ko-KR")}개
@@ -103,7 +103,7 @@ export function SearchBox({ onActive }: { onActive?: (active: boolean) => void }
                     ))}
                   </ol>
                 )}
-              </Link>
+              </a>
             ))}
             {data.brands.length > 0 && (
               <div className="brandhits">

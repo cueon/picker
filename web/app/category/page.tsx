@@ -12,10 +12,11 @@ import { forgetCategory, getCategory } from "@/lib/api";
 import { isShoppable } from "@/lib/query";
 import { shopHref } from "@/lib/shop";
 import { useLoad } from "@/lib/useLoad";
+import { genRankHref, pathSegment } from "@/lib/route";
 import { saveReceiptImage } from "@/lib/saveImage";
 
 function CategoryView() {
-  const key = useSearchParams().get("key") ?? "";
+  const key = useSearchParams().get("key") || pathSegment("category");
   const paper = useRef<HTMLDivElement>(null);
   const { data, error, retryable, retry } = useLoad(() => getCategory(key), key);
 
@@ -76,7 +77,12 @@ function CategoryView() {
           <span>순위가 있는 브랜드</span>
           <span>{data.brands.toLocaleString("ko-KR")}개</span>
         </div>
-        <div className="source">출처: GenRank.com</div>
+        <div className="source">
+          출처:{" "}
+          <a href={genRankHref(data.key)} target="_blank" rel="noopener noreferrer">
+            GenRank.com
+          </a>
+        </div>
       </div>
 
       <div className="actions">
