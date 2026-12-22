@@ -76,6 +76,7 @@ export type SituationResult = {
   /** For a topic: "questions" when the questions GenRank asked the AI services about each category pointed at it. */
   basis?: "questions" | "nearest";
   favorites: Favorite[];
+  changes?: Change[];
   ais?: AI[];
   unanimous: Highlight[];
   split: Highlight[];
@@ -188,3 +189,13 @@ export const forgetCategory = (key: string) => answers.forget(categoryPath(key))
 
 export const getCategory = (key: string) =>
   remembered<CategoryPage>(categoryPath(key), (a) => (a.complete ? FIVE_MINUTES : HALF_MINUTE));
+
+// 지난주보다 순위가 움직인 브랜드.
+export type Change = { item: string; name: string; rank: number; prevRank?: number; trend: "up" | "down" | "new" };
+
+export function changeText(c: Change): string {
+  if (c.trend === "new") return "이번 주 새로 순위에 올랐어요";
+  if (c.trend === "up" && c.rank === 1) return `지난주 ${c.prevRank}위에서 1위로 올라 1위가 바뀌었어요`;
+  if (c.trend === "up") return `지난주 ${c.prevRank}위에서 ${c.rank}위로 올랐어요`;
+  return `지난주 ${c.prevRank}위에서 ${c.rank}위로 내려갔어요`;
+}

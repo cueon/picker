@@ -11,7 +11,7 @@ import { useLoad } from "@/lib/useLoad";
 
 /** One box for products, categories, brands and situations, with the answer under it. */
 // Single things to search. The situations are the cards right below, so they are not repeated here.
-const EXAMPLES = ["강아지 간식", "강아지 사료", "강아지 장난감", "배변패드", "하네스", "강아지 옷"];
+const EXAMPLES = ["아기 태어났어", "회사 첫 출근", "집들이 선물", "강아지 간식", "배변패드", "하네스"];
 
 export function SearchBox({ onActive }: { onActive?: (active: boolean) => void }) {
   const [text, setText] = useState("");
@@ -50,7 +50,7 @@ export function SearchBox({ onActive }: { onActive?: (active: boolean) => void }
         type="search"
         value={text}
         onChange={(e) => change(e.target.value)}
-        placeholder="예: 강아지 간식, 배변패드, 하네스"
+        placeholder="예: 아기 태어났어, 회사 첫 출근, 강아지 간식"
         autoComplete="off"
         enterKeyHint="search"
       />

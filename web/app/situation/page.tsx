@@ -9,7 +9,7 @@ import { AgreementBadge } from "@/components/AgreementBadge";
 import { ConsensusCard } from "@/components/ConsensusCard";
 import { RankNo } from "@/components/RankNo";
 import { TrendMark } from "@/components/TrendMark";
-import { getSituation, getTopic } from "@/lib/api";
+import { changeText, getSituation, getTopic } from "@/lib/api";
 import { highlightText } from "@/lib/agreement";
 import { favoriteText } from "@/lib/favorite";
 import { shopHref } from "@/lib/shop";
@@ -97,6 +97,21 @@ function SituationView() {
                 {data.favorites.slice(1).map((f) => favoriteText(f, data.found)).join(" / ")}
               </div>
             )}
+          </div>
+        )}
+
+        {(data.changes ?? []).length > 0 && (
+          <div className="consensus">
+            <div className="consensus-block">
+              <div className="consensus-title">이번 주 달라진 것</div>
+              <ul>
+                {(data.changes ?? []).map((c) => (
+                  <li key={c.item + c.name}>
+                    {c.item} {c.name}: {changeText(c)}
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         )}
 

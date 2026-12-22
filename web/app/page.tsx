@@ -39,7 +39,9 @@ export default function Home() {
         </h1>
         <HeroArt className="hero-art" />
       </div>
-      <p className="lead">물건이나 브랜드를 검색하면, AI가 많이 추천한 브랜드를 순위로 보여 드려요.</p>
+      <p className="lead">
+        상황을 말로 적어 보세요. 미리 만들어 두지 않은 상황도, AI가 실제로 받은 질문에서 체크리스트를 만들어 AI가 많이 추천한 브랜드를 보여 드려요.
+      </p>
       <p className="hint moment">
         다음 주에 이사하거나 자취를 시작하는 사람이, 사야 할 것을 한 번에 정리하고 브랜드 고민을 끝내고 싶을 때 쓰세요.
       </p>
