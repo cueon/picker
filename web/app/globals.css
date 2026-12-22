@@ -324,7 +324,8 @@ footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line);
 /* 서버가 첫 HTML에 넣어 둔 글. 화면이 그려지면 같은 내용이 위에 보이므로 감춘다. */
 .prerender { max-width: 600px; margin: 0 auto; padding: 8px 20px 64px; color: var(--muted); }
 .prerender h1 { color: var(--text, inherit); }
-main:has(.paper) ~ .prerender, main:has(.cards) ~ .prerender, main:has(.hit) ~ .prerender { display: none; }
+/* 검색창이 있는 홈, 영수증이 그려진 페이지에서는 화면이 같은 내용을 보여 주므로 감춘다. */
+main:has(input) ~ .prerender, main:has(.paper) ~ .prerender, main:has(.cards) ~ .prerender, main:has(.hit) ~ .prerender { display: none; }
 .srclink { margin-left: 8px; font-size: .78rem; font-weight: 500; color: var(--muted); text-decoration: none; }
 .srclink:hover { text-decoration: underline; }
 
