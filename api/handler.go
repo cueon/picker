@@ -53,6 +53,7 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("GET /api/status", h.status)
 	mux.HandleFunc("GET /api/situations", h.situations)
 	mux.HandleFunc("GET /api/situations/{id}", h.situation)
+	mux.HandleFunc("GET /api/situations/{id}/calendar.ics", h.calendar)
 	if h.Lookup != nil {
 		mux.HandleFunc("GET /api/search", h.Limit.limited(h.search))
 		mux.HandleFunc("GET /api/categories/{key}", h.Limit.limited(h.category))
