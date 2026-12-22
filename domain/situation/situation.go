@@ -51,6 +51,9 @@ type Item struct {
 	Service      bool         `json:"service"`
 	Found        bool         `json:"found"`
 	Picks        []index.Pick `json:"picks"`
+	// Asked is a question the AI services were asked about this category, the
+	// evidence behind its ranking. It is only there when the questions are known.
+	Asked []string `json:"asked,omitempty"`
 	// Agreement is how far the AI services agree on each pick, keyed by BrandID.
 	// It is only there once the matrix of the item's category is known.
 	Agreement map[string]ranking.Agreement `json:"agreement,omitempty"`

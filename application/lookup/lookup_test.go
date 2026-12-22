@@ -710,3 +710,15 @@ func TestAWordThatMatchesBrandsAndCategoriesStillGetsTheNearestChecklist(t *test
 		t.Fatalf("a brand alone is not a topic: %+v", res.Topic)
 	}
 }
+
+func TestAskedGivesTheStoredQuestionsOfEachCategoryAndNothingWithoutThem(t *testing.T) {
+	svc, _ := newTopicService(t, &fakeSource{})
+	if got := svc.Asked([]string{"products-pets-food"}, 1); len(got) != 0 {
+		t.Fatalf("no questions downloaded yet: %v", got)
+	}
+	svc.Questions = fixedIndex{petQuestions()}
+	got := svc.Asked([]string{"products-pets-food", "unknown"}, 1)
+	if len(got["products-pets-food"]) != 1 || len(got["unknown"]) != 0 {
+		t.Fatalf("asked = %v", got)
+	}
+}

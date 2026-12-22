@@ -221,6 +221,7 @@ type fakeLookup struct {
 	key        string
 	err        error
 	incomplete bool // the category page has only the top three
+	asked      map[string][]string
 }
 
 func (f *fakeLookup) Search(_ context.Context, q string) (lookup.SearchResult, error) {
@@ -249,6 +250,16 @@ func (f *fakeLookup) Topic(_ context.Context, q string) (situation.Situation, si
 }
 
 func (f *fakeLookup) Warm(keys []string) { f.warmed = append(f.warmed, keys...) }
+
+func (f *fakeLookup) Asked(keys []string, _ int) map[string][]string {
+	out := map[string][]string{}
+	for _, k := range keys {
+		if q, ok := f.asked[k]; ok {
+			out[k] = q
+		}
+	}
+	return out
+}
 
 func (f *fakeLookup) Category(_ context.Context, key string) (lookup.Page, error) {
 	f.key = key

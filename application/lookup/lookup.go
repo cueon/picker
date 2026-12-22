@@ -358,6 +358,23 @@ func (s *Service) askWhatItMeans(ctx context.Context, week, query string) (cats 
 	return got, true
 }
 
+// Asked returns up to n of the questions the AI services were asked about each
+// category, for the categories whose questions were downloaded. Nothing is
+// fetched here, so it costs nothing and is empty until the download has run.
+func (s *Service) Asked(keys []string, n int) map[string][]string {
+	out := map[string][]string{}
+	if s.Questions == nil {
+		return out
+	}
+	ix := s.Questions.Index()
+	for _, k := range keys {
+		if q := ix.Sample(k, n); len(q) > 0 {
+			out[k] = q
+		}
+	}
+	return out
+}
+
 // Category returns the ranking of one category of the current list.
 func (s *Service) Category(ctx context.Context, key string) (Page, error) {
 	st := s.States.Current()

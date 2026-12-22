@@ -137,3 +137,25 @@ func TestNearestFindsWhatSearchDoesNot(t *testing.T) {
 		t.Fatal("nil index finds nothing")
 	}
 }
+
+func TestSampleShowsAskedQuestionsShortOnesFirst(t *testing.T) {
+	long := "이사를 앞두고 있는데 혼자 살기 시작하는 사람이 처음 살 때 가장 많이 추천받는 냉장고 브랜드와 용량 조건을 모두 알려 줘"
+	ix := New([]Category{
+		{Key: "fridge", Name: "냉장고", Questions: []string{long, "원룸 냉장고 추천해 줘", " ", "신혼 냉장고 추천"}},
+		{Key: "none", Name: "없음"},
+	})
+	got := ix.Sample("fridge", 2)
+	if len(got) != 2 || got[0] != "원룸 냉장고 추천해 줘" || got[1] != "신혼 냉장고 추천" {
+		t.Fatalf("short questions come first, blanks are dropped: %v", got)
+	}
+	if got := ix.Sample("fridge", 5); len(got) != 3 || got[2] != long {
+		t.Fatalf("the long one still comes last when asked for more: %v", got)
+	}
+	if ix.Sample("none", 2) != nil || ix.Sample("missing", 2) != nil || ix.Sample("fridge", 0) != nil {
+		t.Fatal("nothing asked, unknown or zero means no questions")
+	}
+	var nilIx *Index
+	if nilIx.Sample("fridge", 1) != nil {
+		t.Fatal("a nil index has no questions")
+	}
+}

@@ -23,7 +23,7 @@ func pagesServer() http.Handler {
 		"situation/index.html": {Data: []byte(shellHTML)},
 		"category/index.html":  {Data: []byte(shellHTML)},
 	}
-	f := &fakeLookup{}
+	f := &fakeLookup{asked: map[string][]string{"movie": {"요즘 볼 만한 영화 앱 추천해 줘"}}}
 	return (&Handler{State: fixedState{testState()}, Lookup: f, Web: web, Situations: []situation.Situation{{
 		ID: "move", Name: "자취 시작", Desc: "처음 혼자 살 때 챙길 것",
 		Items: []situation.SituationItem{{Label: "영상", Category: "movie"}},
@@ -47,7 +47,7 @@ func TestASituationHasItsOwnAddressTitleAndText(t *testing.T) {
 		t.Fatalf("status = %d", rec.Code)
 	}
 	for _, want := range []string{
-		"<title>자취 시작 준비물", `og:title" content="자취 시작 준비물`, "<h1>자취 시작 준비물</h1>", "1위 넷플릭스",
+		"<title>자취 시작 준비물", `og:title" content="자취 시작 준비물`, "<h1>자취 시작 준비물</h1>", "1위 넷플릭스", `AI에게 이렇게 물었어요: "요즘 볼 만한 영화 앱 추천해 줘"`,
 		`https://www.genrank.com/en-us/c/movie`, `rel="canonical" href="https://example.test/situation/move/"`,
 	} {
 		if !strings.Contains(body, want) {

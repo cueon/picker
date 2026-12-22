@@ -50,6 +50,40 @@ func (ix *Index) Len() int { return len(ix.cats) }
 // Questions is the number of questions behind the index.
 func (ix *Index) Questions() int { return ix.total }
 
+// Sample returns up to n of the questions asked about a category, in the order
+// they came, leaving out the long ones when there are enough short ones. It
+// shows what the AI services were actually asked to get the ranking.
+func (ix *Index) Sample(key string, n int) []string {
+	if ix == nil || n <= 0 {
+		return nil
+	}
+	for _, c := range ix.cats {
+		if c.Key != key {
+			continue
+		}
+		var short, rest []string
+		for _, q := range c.Questions {
+			q = strings.TrimSpace(q)
+			switch {
+			case q == "":
+			case len([]rune(q)) <= sampleMaxLen:
+				short = append(short, q)
+			default:
+				rest = append(rest, q)
+			}
+		}
+		out := append(short, rest...)
+		if len(out) > n {
+			out = out[:n]
+		}
+		return out
+	}
+	return nil
+}
+
+// sampleMaxLen is the longest question shown in full on a checklist.
+const sampleMaxLen = 60
+
 // Hit is a category a phrase points at, with how strongly.
 type Hit struct {
 	Key   string

@@ -34,6 +34,8 @@ type Lookup interface {
 	StoredMatrices(ctx context.Context, keys []string) map[string]ranking.Matrix
 	// Warm fetches the missing matrices in the background and returns at once.
 	Warm(keys []string)
+	// Asked returns questions the AI services were asked about each category, from storage.
+	Asked(keys []string, n int) map[string][]string
 }
 
 type Handler struct {
@@ -137,6 +139,12 @@ func (h *Handler) withAgreement(ctx context.Context, sit situation.Situation, re
 	}
 	keys := categoryKeys(sit)
 	res = situation.WithAgreement(res, sit, matrixSet(h.Lookup.StoredMatrices(ctx, keys)))
+	asked := h.Lookup.Asked(keys, 1)
+	for i := range res.Items {
+		if i < len(sit.Items) {
+			res.Items[i].Asked = asked[sit.Items[i].Category]
+		}
+	}
 	if !res.AgreementReady {
 		h.Lookup.Warm(keys)
 		maxAge = shortMaxAge

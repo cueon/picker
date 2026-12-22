@@ -83,7 +83,7 @@ func (h *Handler) homePage() pageData {
 		}
 		b.WriteString(`<h2>이번 주 달라진 것</h2><ul>` + strings.Join(moved, "") + `</ul>`)
 	}
-	b.WriteString(`<p>체크리스트의 항목을 샀다고 표시하면 이 브라우저에 저장되어, 다음에 열어도 이어서 볼 수 있어요.</p>`)
+	b.WriteString(`<p>체크리스트의 항목을 샀다고 표시하면 이 브라우저에 저장되어, 다음에 열어도 이어서 볼 수 있고 주가 바뀐 뒤 다시 열면 바뀐 1위도 알려 드려요.</p>`)
 	b.WriteString(`<p>물건, 카테고리, 브랜드를 검색하면 AI가 많이 추천한 순서로 보여 드려요.`)
 	b.WriteString(sourceLine(st) + `</p>`)
 	return pageData{shell: "/index.html", title: homeTitle, path: "/", body: b.String()}
@@ -149,12 +149,15 @@ func (h *Handler) situationPage(r *http.Request, id string) (pageData, bool) {
 			}
 			b.WriteString(`</ul>`)
 		}
-		b.WriteString(`<p>항목을 샀다고 체크하면 이 브라우저에 저장되어 다음에 이어서 볼 수 있어요.</p>`)
+		b.WriteString(`<p>항목을 샀다고 체크하면 이 브라우저에 저장되고, 주가 바뀐 뒤 다시 열면 바뀐 1위도 알려 드려요.</p>`)
 		for i, it := range res.Items {
 			b.WriteString(`<h2>` + html.EscapeString(it.Label) + `</h2>`)
 			if !it.Found {
 				b.WriteString(`<p>이번 주 순위를 아직 불러오지 못했어요.</p>`)
 				continue
+			}
+			if len(it.Asked) > 0 {
+				b.WriteString(`<p>AI에게 이렇게 물었어요: "` + html.EscapeString(it.Asked[0]) + `"</p>`)
 			}
 			b.WriteString(`<ol>`)
 			for _, p := range it.Picks {
