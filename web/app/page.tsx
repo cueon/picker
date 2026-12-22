@@ -56,6 +56,11 @@ export default function Home() {
 
       {!searching && (
         <>
+          <a className="card quizcard" href="/quiz/">
+            <strong>오늘의 AI 맞히기</strong>
+            <span>두 브랜드 중 AI가 더 많이 추천한 쪽은? 매일 같은 5문제</span>
+            <span className="count">1분이면 풀어요</span>
+          </a>
           <h2 className="section">상황에 맞게 준비할 때</h2>
           {list.error ? (
             <ErrorBox message={list.error} onRetry={list.retryable ? list.retry : undefined} />

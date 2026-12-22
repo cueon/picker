@@ -1,4 +1,5 @@
 import { AnswerCache } from "./cache";
+import type { QuizAnswer, QuizQuestion, QuizToday } from "./quiz";
 
 export type Trend = "up" | "down" | "same" | "new";
 
@@ -200,3 +201,10 @@ export function changeText(c: Change): string {
   if (c.trend === "up") return `지난주 ${c.prevRank}위에서 ${c.rank}위로 올랐어요`;
   return `지난주 ${c.prevRank}위에서 ${c.rank}위로 내려갔어요`;
 }
+
+export const getQuiz = () => request<QuizToday>("/api/quiz");
+
+export const getQuizAnswer = (q: QuizQuestion, pick: string) => {
+  const qs = new URLSearchParams({ category: q.category, a: q.a.id, b: q.b.id, pick });
+  return request<QuizAnswer>(`/api/quiz/answer?${qs.toString()}`);
+};
