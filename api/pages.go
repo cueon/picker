@@ -57,8 +57,8 @@ func (h *Handler) homePage() pageData {
 	var b strings.Builder
 	b.WriteString(`<h1>` + html.EscapeString(homeTitle) + `</h1>`)
 	b.WriteString(`<p>이사, 입학, 캠핑처럼 살 게 많을 때 항목마다 AI가 가장 많이 추천한 브랜드를 영수증 모양 체크리스트로 보여 드려요.</p>`)
-	b.WriteString(`<p><a href="/quiz/">오늘의 AI 맞히기</a>: 두 브랜드 중 AI가 더 많이 추천한 쪽을 맞히는 매일 5문제 퀴즈예요. 정답은 GenRank.com의 이번 주 순위입니다.</p>`)
-	b.WriteString(`<h2>상황에 맞게 준비할 때</h2><ul>`)
+	b.WriteString(`<p>입주일이나 입학일 같은 날짜를 정하면, 살 것을 언제까지 챙길지 날짜로 펼쳐 캘린더 파일로 내려받거나 구독할 수 있어요. 일정마다 그 주 AI가 가장 많이 추천한 브랜드가 적힙니다. 챙길 시점은 배송과 설치에 걸리는 시간을 생각해 Picker가 정한 권장값입니다.</p>`)
+	b.WriteString(`<h2>날짜를 정하고 캘린더에 넣기</h2><ul>`)
 	var moved []string
 	for _, sit := range h.Situations {
 		b.WriteString(`<li><a href="/situation/` + url.PathEscape(sit.ID) + `/">` + html.EscapeString(sit.Name) + `</a>: ` + html.EscapeString(sit.Desc))
@@ -86,6 +86,7 @@ func (h *Handler) homePage() pageData {
 		}
 		b.WriteString(`<h2>이번 주 달라진 것</h2><ul>` + strings.Join(moved, "") + `</ul>`)
 	}
+	b.WriteString(`<p><a href="/quiz/">오늘의 AI 맞히기</a>: 두 브랜드 중 AI가 더 많이 추천한 쪽을 맞히는 매일 5문제 퀴즈예요. 정답은 GenRank.com의 이번 주 순위입니다.</p>`)
 	b.WriteString(`<p>체크리스트의 항목을 샀다고 표시하면 이 브라우저에 저장되어, 다음에 열어도 이어서 볼 수 있고 주가 바뀐 뒤 다시 열면 바뀐 1위도 알려 드려요.</p>`)
 	b.WriteString(`<p>물건, 카테고리, 브랜드를 검색하면 AI가 많이 추천한 순서로 보여 드려요.`)
 	b.WriteString(sourceLine(st) + `</p>`)
@@ -174,6 +175,9 @@ func (h *Handler) situationPage(r *http.Request, id string) (pageData, bool) {
 				b.WriteString("<li>" + html.EscapeString(c.Item+" "+c.Name) + ": " + situation.ChangeText(c) + "</li>")
 			}
 			b.WriteString(`</ul>`)
+		}
+		if sit.Anchor != "" {
+			b.WriteString(`<p>` + html.EscapeString(sit.Anchor) + `을 정하면 항목마다 언제까지 챙길지 날짜로 펼쳐지고, 그 일정을 캘린더 파일로 내려받거나 구독할 수 있어요. 일정 메모에는 그 주 AI 추천 상위 브랜드가 적힙니다. 챙길 시점은 Picker가 정한 권장값입니다.</p>`)
 		}
 		b.WriteString(`<p>항목을 샀다고 체크하면 이 브라우저에 저장되고, 주가 바뀐 뒤 다시 열면 바뀐 1위도 알려 드려요.</p>`)
 		for i, it := range res.Items {

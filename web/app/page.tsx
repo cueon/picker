@@ -40,10 +40,10 @@ export default function Home() {
         <HeroArt className="hero-art" />
       </div>
       <p className="lead">
-        상황을 말로 적어 보세요. 미리 만들어 두지 않은 상황도, AI가 실제로 받은 질문에서 체크리스트를 만들어 AI가 많이 추천한 브랜드를 보여 드려요.
+        입주일이나 입학일을 정하면, 살 것을 언제까지 챙길지 날짜로 펼쳐 휴대폰 캘린더에 넣어 드려요. 일정마다 그 주 AI가 가장 많이 추천한 브랜드가 적혀요.
       </p>
       <p className="hint moment">
-        다음 주에 이사하거나 자취를 시작하는 사람이, 사야 할 것을 한 번에 정리하고 브랜드 고민을 끝내고 싶을 때 쓰세요.
+        입주일, 입학일, 첫 캠핑 날처럼 정해진 날이 있는 사람이, 언제 뭘 사야 하는지 알림으로 받아 두고 싶을 때 쓰세요. 물건이나 상황을 말로 검색해도 돼요.
       </p>
 
       {status && !status.ready && (
@@ -56,12 +56,7 @@ export default function Home() {
 
       {!searching && (
         <>
-          <a className="card quizcard" href="/quiz/">
-            <strong>오늘의 AI 맞히기</strong>
-            <span>두 브랜드 중 AI가 더 많이 추천한 쪽은? 매일 같은 5문제</span>
-            <span className="count">1분이면 풀어요</span>
-          </a>
-          <h2 className="section">상황에 맞게 준비할 때</h2>
+          <h2 className="section">날짜를 정하고 캘린더에 넣기</h2>
           {list.error ? (
             <ErrorBox message={list.error} onRetry={list.retryable ? list.retry : undefined} />
           ) : !list.data ? (
@@ -75,12 +70,18 @@ export default function Home() {
                   <strong>{s.name}</strong>
                   <span>{s.desc}</span>
                   <span className="count">
+                    {s.anchor ? `${s.anchor}을 정하면 일정으로, ` : ""}
                     {s.count}개 항목{done[s.id] ? `, ${done[s.id]}개 샀어요` : ""}
                   </span>
                 </a>
               ))}
             </div>
           )}
+          <a className="card quizcard" href="/quiz/">
+            <strong>오늘의 AI 맞히기</strong>
+            <span>두 브랜드 중 AI가 더 많이 추천한 쪽은? 매일 같은 5문제</span>
+            <span className="count">1분이면 풀어요</span>
+          </a>
         </>
       )}
       <Footer week={status?.week} />
