@@ -400,8 +400,8 @@ main:has(input) ~ .prerender, main:has(.paper) ~ .prerender, main:has(.cards) ~ 
 
 /* 언어를 바꿔 보는 첫 화면 */
 .flip { margin: 14px 0 6px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); display: grid; gap: 12px; }
-.flip-cats { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { font: inherit; font-size: .84rem; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--field); color: var(--ink); cursor: pointer; }
+.flip-cats { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin: 0 -4px; padding-inline: 4px; scrollbar-width: thin; }
+.chip { flex: none; white-space: nowrap; font: inherit; font-size: .84rem; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--field); color: var(--ink); cursor: pointer; }
 .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
 .flip-lang { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .seg { font: inherit; font-weight: 700; padding: 12px 8px; border: 0; background: var(--field); color: var(--muted); cursor: pointer; }
