@@ -231,3 +231,13 @@ export type Abroad = {
 };
 
 export const getAbroad = () => request<Abroad>("/api/abroad");
+
+export type PlaceKind = { key: string; label: string; indoor: boolean };
+export type PlaceRegion = { slug: string; name: string; lat: number; lon: number; kinds: string[] };
+export type Venue = { name: string; now: number; mentions: number; trials: number; meanRank?: number };
+export type PlaceBoard = { slug: string; question: string; week: string; from: string; to: string; asked: number; venues: Venue[] };
+export type PlaceBoards = { region: { slug: string; name: string; lat: number; lon: number }; boards: { kind: PlaceKind; board: PlaceBoard }[] };
+
+export const getPlaces = () => remembered<{ ready: boolean; kinds: PlaceKind[]; regions: PlaceRegion[] }>("/api/places");
+
+export const getPlacesOf = (region: string) => remembered<PlaceBoards>(`/api/places/${encodeURIComponent(region)}`);
