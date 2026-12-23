@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+	"testing/fstest"
 
 	"picker/application/abroadsync"
 	"picker/domain/abroad"
@@ -18,6 +19,10 @@ func (f fakeAbroad) All() map[string]abroadsync.Entry { return f }
 func abroadServer(jp fakeAbroad) http.Handler {
 	h := &Handler{
 		State: fixedState{testState()},
+		Web: fstest.MapFS{
+			"index.html":        {Data: []byte(shellHTML)},
+			"abroad/index.html": {Data: []byte(shellHTML)},
+		},
 		Situations: []situation.Situation{{ID: "s", Name: "S", Items: []situation.SituationItem{
 			{Label: "영상 스트리밍", Category: "ott"},
 			{Label: "스마트폰", Category: "phone"},

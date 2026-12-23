@@ -113,3 +113,17 @@ func TestQuizPageHasItsOwnTitleTextAndIsInTheSitemap(t *testing.T) {
 		t.Errorf("sitemap lacks the quiz: %s", sm)
 	}
 }
+
+func TestAbroadPageCarriesItsOwnFirstHTML(t *testing.T) {
+	h := abroadServer(fakeAbroad{
+		"phone": jpEntry("2026-11-29", "パナソニック", "Apple"),
+		"ott":   jpEntry("2026-11-29", "Netflix"),
+	})
+	rec := get(t, h, "/abroad/")
+	body := rec.Body.String()
+	for _, want := range []string{"<title>AI도 자국 브랜드를 밀까요", "일본어로 물으면 1위가 일본 브랜드인 카테고리는 2개 중 1개", "표에 없는 브랜드는 세지 않았습니다", "측정 주와 집계 방법이 달라서", "출처: GenRank.com"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("first HTML is missing %q", want)
+		}
+	}
+}

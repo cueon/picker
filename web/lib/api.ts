@@ -212,3 +212,17 @@ export const getQuizAnswer = (q: QuizQuestion, pick: string) => {
   const qs = new URLSearchParams({ category: q.category, a: q.a.id, b: q.b.id, pick });
   return request<QuizAnswer>(`/api/quiz/answer?${qs.toString()}`);
 };
+
+export type Origin = "KR" | "JP" | "ETC" | "";
+export type AbroadPick = { rank: number; name: string; origin: Origin };
+export type AbroadRow = { key: string; label: string; kr: AbroadPick[]; jp: AbroadPick[]; krWeek?: string; jpWeek?: string };
+export type AbroadCount = { home: number; classified: number; categories: number };
+export type Abroad = {
+  ready: boolean;
+  krWeek: string;
+  jpWeeks: string[];
+  rows: AbroadRow[];
+  summary: { kr: AbroadCount; jp: AbroadCount };
+};
+
+export const getAbroad = () => request<Abroad>("/api/abroad");

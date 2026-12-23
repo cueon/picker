@@ -40,6 +40,8 @@ func (h *Handler) pageFor(r *http.Request) (pageData, bool) {
 		return h.homePage(), true
 	case p == "/quiz/":
 		return h.quizPage(), true
+	case p == "/abroad/":
+		return h.abroadSite(), true
 	case strings.HasPrefix(p, "/situation/") && strings.Count(p, "/") == 3 && strings.HasSuffix(p, "/"):
 		return h.situationPage(r, strings.Trim(strings.TrimPrefix(p, "/situation/"), "/"))
 	case strings.HasPrefix(p, "/category/") && strings.Count(p, "/") == 3 && strings.HasSuffix(p, "/"):
@@ -297,7 +299,7 @@ func (h *Handler) sitemap(w http.ResponseWriter, r *http.Request) {
 			base = m[1]
 		}
 	}
-	paths := []string{"/", "/quiz/"}
+	paths := []string{"/", "/quiz/", "/abroad/"}
 	for _, sit := range h.Situations {
 		paths = append(paths, "/situation/"+url.PathEscape(sit.ID)+"/")
 	}

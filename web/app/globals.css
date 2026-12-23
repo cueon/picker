@@ -375,3 +375,14 @@ main:has(input) ~ .prerender, main:has(.paper) ~ .prerender, main:has(.cards) ~ 
 .startplan-form { display: grid; gap: 10px; }
 .startplan-form label { display: grid; gap: 4px; font-weight: 700; font-size: .9rem; }
 .startplan-form select, .startplan-form input { font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--field); color: var(--ink); }
+
+/* 한국어와 일본어로 물을 때 AI의 1위를 나란히 놓는 화면 */
+.abroad-grid { display: grid; gap: 12px; margin-top: 14px; }
+.abroad-row { padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); }
+.abroad-row h2 { margin: 0 0 8px; font-size: 1rem; letter-spacing: -.01em; }
+.abroad-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.abroad-head { font-size: .78rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+.abroad-picks { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.abroad-picks li { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; font-size: .92rem; }
+.abroad-picks li.home .abroad-name { font-weight: 800; }
+.abroad-origin { padding: 1px 7px; border-radius: 999px; font-size: .72rem; font-weight: 700; background: var(--tint); color: var(--accent-strong); white-space: nowrap; }

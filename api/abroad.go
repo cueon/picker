@@ -1,8 +1,11 @@
 package api
 
 import (
+	"fmt"
+	"html"
 	"net/http"
 	"sort"
+	"strings"
 
 	"picker/application/abroadsync"
 	"picker/domain/abroad"
@@ -98,4 +101,41 @@ func (h *Handler) abroad(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeCached(w, r, page, dataMaxAge)
+}
+
+// headline says in one sentence how often each market's own brands come first.
+func headline(s abroad.Summary) string {
+	if s.KR.Classified == 0 || s.JP.Classified == 0 {
+		return ""
+	}
+	return fmt.Sprintf("한국어로 물으면 AI의 1위가 한국 브랜드인 카테고리는 %d개 중 %d개, 일본어로 물으면 1위가 일본 브랜드인 카테고리는 %d개 중 %d개입니다.",
+		s.KR.Classified, s.KR.Home, s.JP.Classified, s.JP.Home)
+}
+
+const abroadCaveat = "국적은 Picker가 직접 적은 표로 정했고 표에 없는 브랜드는 세지 않았습니다. 한국과 일본은 측정 주와 집계 방법이 달라서 순위를 그대로 견주는 것이 아니라, 각 나라 AI가 꼽은 1위가 어느 나라 브랜드인지를 봅니다."
+
+// abroadSite is the page of the comparison, with the text a visitor and a search engine read first.
+func (h *Handler) abroadSite() pageData {
+	var b strings.Builder
+	b.WriteString(`<h1>AI도 자국 브랜드를 밀까요</h1>`)
+	b.WriteString(`<p>같은 물건을 한국어로 물을 때와 일본어로 물을 때 AI 서비스가 꼽는 브랜드를 나란히 놓았어요. 순위는 GenRank.com 데이터입니다.</p>`)
+	if page, ok := h.abroadPage(nil); ok && page.Ready {
+		if hl := headline(page.Summary); hl != "" {
+			b.WriteString(`<p>` + html.EscapeString(hl) + `</p>`)
+		}
+		b.WriteString(`<ul>`)
+		for _, r := range page.Rows {
+			b.WriteString(`<li>` + html.EscapeString(r.Label) + `: 한국어 1위 ` + html.EscapeString(r.KR[0].Name) + `, 일본어 1위 ` + html.EscapeString(r.JP[0].Name) + `</li>`)
+		}
+		b.WriteString(`</ul>`)
+		b.WriteString(`<p>` + html.EscapeString(abroadCaveat) + `</p>`)
+		b.WriteString(`<p>출처: GenRank.com, 한국 기준 ` + html.EscapeString(page.KRWeek) + `.</p>`)
+	}
+	return pageData{
+		shell: "/abroad/index.html",
+		title: "AI도 자국 브랜드를 밀까요: 한국어와 일본어로 물은 AI의 1위 | Picker",
+		desc:  "같은 물건을 한국어와 일본어로 물을 때 AI가 꼽는 브랜드를 나란히 보여 줍니다. 순위는 GenRank.com 데이터입니다.",
+		path:  "/abroad/",
+		body:  b.String(),
+	}
 }

@@ -75,6 +75,11 @@ export default function Home() {
               ))}
             </div>
           )}
+          <a className="card quizcard" href="/abroad/">
+            <strong>AI도 자국 브랜드를 밀까요</strong>
+            <span>같은 물건을 한국어와 일본어로 물을 때 AI의 1위를 나란히 봐요</span>
+            <span className="count">나라별 비교</span>
+          </a>
           <a className="card quizcard" href="/quiz/">
             <strong>오늘의 AI 맞히기</strong>
             <span>두 브랜드 중 AI가 더 많이 추천한 쪽은? 매일 같은 5문제</span>
