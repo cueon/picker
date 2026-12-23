@@ -235,6 +235,8 @@ func (h *Handler) cardFor(kind, id, foot string) (card, bool) {
 			c.Lines = append(c.Lines, fmt.Sprintf("%s %d위", a.CategoryName, a.Rank))
 		}
 		return c, true
+	case "place":
+		return h.placeCard(id, foot)
 	case "abroad":
 		page, _ := h.abroadPage(nil)
 		c := card{Title: "AI도 자국 브랜드를 밀까요", Foot: foot}

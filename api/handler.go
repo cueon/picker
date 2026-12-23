@@ -12,6 +12,7 @@ import (
 	"picker/application/lookup"
 	"picker/application/snapshot"
 	"picker/domain/abroad"
+	"picker/domain/place"
 	"picker/domain/ranking"
 	"picker/domain/receipt"
 	"picker/domain/situation"
@@ -48,6 +49,8 @@ type Handler struct {
 	Now        func() time.Time // the clock the daily quiz follows; time.Now when nil
 	Abroad     Abroad           // the answers in Japanese; nil leaves the comparison out
 	Origins    *abroad.Origins  // which country a brand is from
+	Places     Places           // the places the AI services name in each region; nil leaves them out
+	Regions    []place.Region   // the regions we know the coordinates of
 }
 
 func (h *Handler) Routes() http.Handler {
@@ -63,6 +66,8 @@ func (h *Handler) Routes() http.Handler {
 		mux.HandleFunc("GET /api/topics", h.Limit.limited(h.topic))
 	}
 	mux.HandleFunc("GET /api/abroad", h.abroad)
+	mux.HandleFunc("GET /api/places", h.places)
+	mux.HandleFunc("GET /api/places/{region}", h.placesOf)
 	mux.HandleFunc("GET /og/{kind}/{name}", h.ogImage)
 	mux.HandleFunc("GET /api/quiz", h.quizToday)
 	mux.HandleFunc("GET /api/quiz/answer", h.quizAnswer)

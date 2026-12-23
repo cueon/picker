@@ -44,13 +44,15 @@ func (h *Handler) pageFor(r *http.Request) (pageData, bool) {
 		return h.quizPage(), true
 	case p == "/abroad/":
 		return h.abroadSite(), true
+	case strings.HasPrefix(p, "/place/") && strings.Count(p, "/") == 3 && strings.HasSuffix(p, "/"):
+		return h.placePage(strings.Trim(strings.TrimPrefix(p, "/place/"), "/"))
 	case strings.HasPrefix(p, "/brand/") && strings.Count(p, "/") == 3 && strings.HasSuffix(p, "/"):
 		return h.brandPage(strings.Trim(strings.TrimPrefix(p, "/brand/"), "/"))
 	case strings.HasPrefix(p, "/situation/") && strings.Count(p, "/") == 3 && strings.HasSuffix(p, "/"):
 		return h.situationPage(r, strings.Trim(strings.TrimPrefix(p, "/situation/"), "/"))
 	case strings.HasPrefix(p, "/category/") && strings.Count(p, "/") == 3 && strings.HasSuffix(p, "/"):
 		return h.categoryPage(r, strings.Trim(strings.TrimPrefix(p, "/category/"), "/"))
-	case (strings.HasPrefix(p, "/situation/") || strings.HasPrefix(p, "/category/") || strings.HasPrefix(p, "/brand/")) && strings.Count(p, "/") == 2 && !strings.HasSuffix(p, "/"):
+	case (strings.HasPrefix(p, "/situation/") || strings.HasPrefix(p, "/category/") || strings.HasPrefix(p, "/brand/") || strings.HasPrefix(p, "/place/")) && strings.Count(p, "/") == 2 && !strings.HasSuffix(p, "/"):
 		return pageData{redirect: p + "/" + queryOf(r)}, true
 	}
 	return pageData{}, false
@@ -323,6 +325,9 @@ func (h *Handler) sitemap(w http.ResponseWriter, r *http.Request) {
 	paths := []string{"/", "/quiz/", "/abroad/"}
 	for _, sit := range h.Situations {
 		paths = append(paths, "/situation/"+url.PathEscape(sit.ID)+"/")
+	}
+	for _, slug := range h.placeSlugs() {
+		paths = append(paths, "/place/"+url.PathEscape(slug)+"/")
 	}
 	if st := h.State.Current(); st != nil && st.Directory != nil {
 		var keys []string
