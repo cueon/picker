@@ -18,9 +18,11 @@ import (
 	"picker/application/abroadsync"
 	"picker/application/collector"
 	"picker/application/lookup"
+	"picker/application/placesync"
 	"picker/application/questionsync"
 	"picker/application/snapshot"
 	"picker/domain/abroad"
+	"picker/domain/place"
 	"picker/domain/situation"
 	"picker/infrastructure/catalog"
 	"picker/infrastructure/genrank"
@@ -108,6 +110,10 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	origins := abroad.NewOrigins(originTable)
+	regions, err := catalog.LoadRegions(cfg.DataDir + "/regions.yml")
+	if err != nil {
+		return err
+	}
 
 	holder := &snapshot.Holder{}
 	refresher := &snapshot.Refresher{
@@ -135,7 +141,21 @@ func run(log *slog.Logger) error {
 		Store: st, Language: "ja", Log: log, Gap: cfg.QuestionGap, MaxAge: 7 * 24 * time.Hour,
 		Slugs: func() []string { return collector.SituationSlugs(situations, nil) },
 	}
+	// The places the AI services name in each region, for the pages that follow the weather.
+	places := &placesync.Syncer{
+		Store: st, Log: log, Gap: cfg.QuestionGap, MaxAge: 7 * 24 * time.Hour, Leaves: place.Keys(),
+		Regions: func() []string {
+			out := make([]string, 0, len(regions))
+			for _, r := range regions {
+				out = append(out, r.Slug)
+			}
+			return out
+		},
+	}
 	if cfg.APIKey == "" {
+		if err := places.Load(ctx); err != nil {
+			log.Warn("stored places not loaded", "err", err)
+		}
 		if err := questions.Load(ctx); err != nil {
 			log.Warn("stored questions not loaded", "err", err)
 		}
@@ -160,6 +180,8 @@ func run(log *slog.Logger) error {
 		go questions.Run(ctx, cfg.QuestionStartDelay, 6*time.Hour)
 		japan.Source = client
 		go japan.Run(ctx, cfg.QuestionStartDelay/2, 6*time.Hour)
+		places.Source = client
+		go places.Run(ctx, cfg.QuestionStartDelay, 6*time.Hour)
 	}
 
 	webFS, err := fs.Sub(web.Out, "out")
@@ -169,7 +191,7 @@ func run(log *slog.Logger) error {
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: (&api.Handler{
-			State: holder, Situations: situations, Lookup: search, Abroad: japan, Origins: origins,
+			State: holder, Situations: situations, Lookup: search, Abroad: japan, Origins: origins, Places: places, Regions: regions,
 			Limit: api.NewLimiter(cfg.SearchPerMinute, time.Now), Web: webFS,
 		}).Routes(),
 		ReadHeaderTimeout: 5 * time.Second,
