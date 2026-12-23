@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { HeroArt } from "@/components/Art";
 import { Footer } from "@/components/Footer";
 import { SearchBox } from "@/components/SearchBox";
+import { StartPlan } from "@/components/StartPlan";
 import { ErrorBox, Loading } from "@/components/StateViews";
 import { type Status, getSituations, getStatus } from "@/lib/api";
 import { loadBought } from "@/lib/bought";
@@ -39,12 +40,9 @@ export default function Home() {
         </h1>
         <HeroArt className="hero-art" />
       </div>
-      <p className="lead">
-        입주일이나 입학일을 정하면, 살 것을 언제까지 챙길지 날짜로 펼쳐 휴대폰 캘린더에 넣어 드려요. 일정마다 그 주 AI가 가장 많이 추천한 브랜드가 적혀요.
-      </p>
-      <p className="hint moment">
-        입주일, 입학일, 첫 캠핑 날처럼 정해진 날이 있는 사람이, 언제 뭘 사야 하는지 알림으로 받아 두고 싶을 때 쓰세요. 물건이나 상황을 말로 검색해도 돼요.
-      </p>
+      <p className="lead">날짜를 정하면 살 것을 언제까지 챙길지 펼쳐서 캘린더에 넣어 드려요. 일정마다 그 주 AI 1위가 적혀요.</p>
+
+      {list.data && <StartPlan situations={situations} />}
 
       {status && !status.ready && (
         <p className="hint" role="status">

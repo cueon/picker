@@ -83,3 +83,13 @@ export function saveDay(id: string, day: string): void {
     // 저장소를 못 쓰는 브라우저에서도 날짜 선택은 화면에서 동작한다.
   }
 }
+
+/** 오늘부터 기준일까지 남은 날수. 지났으면 음수. */
+export function daysUntil(day: string, today: string): number {
+  return Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000);
+}
+
+/** 오늘이거나 오늘 이후 중 가장 이른 일정. 모두 지났으면 null. */
+export function nextStop(stops: Stop[], today: string): Stop | null {
+  return stops.find((s) => s.day >= today) ?? null;
+}

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { SituationItem } from "./api";
-import { calendarPath, dayRange, dayText, inRange, isDay, leadText, loadDay, plan, saveDay, shiftDay, todayLocal } from "./schedule";
+import { daysUntil, nextStop, calendarPath, dayRange, dayText, inRange, isDay, leadText, loadDay, plan, saveDay, shiftDay, todayLocal } from "./schedule";
 
 function memoryStorage() {
   const m = new Map<string, string>();
@@ -81,5 +81,20 @@ describe("saved day", () => {
   it("ignores a saved day that is no longer in range", () => {
     saveDay("a", "2026-01-01");
     expect(loadDay("a", "2026-12-22")).toBe("");
+  });
+});
+
+describe("daysUntil and nextStop", () => {
+  it("counts the days across a month and signs a past day", () => {
+    expect(daysUntil("2027-03-02", "2027-02-23")).toBe(7);
+    expect(daysUntil("2027-03-02", "2027-03-02")).toBe(0);
+    expect(daysUntil("2027-03-02", "2027-03-05")).toBe(-3);
+  });
+
+  it("picks the first stop that is today or later", () => {
+    const stops = plan([item("대형", 28), item("소형", 14), item("스트리밍", 0)], "2027-03-02");
+    expect(nextStop(stops, "2027-02-10")?.items[0].label).toBe("소형");
+    expect(nextStop(stops, "2027-02-16")?.items[0].label).toBe("소형");
+    expect(nextStop(stops, "2027-03-03")).toBeNull();
   });
 });
