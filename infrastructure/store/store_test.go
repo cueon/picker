@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"picker/application/placesync"
 	"picker/infrastructure/store"
 	"picker/test/testdb"
 )
@@ -169,5 +170,28 @@ func TestMigrationsAreRepeatable(t *testing.T) {
 			t.Fatalf("open #%d: %v", i+1, err)
 		}
 		s.Close()
+	}
+}
+
+func TestPlaceBoardsAreKeptPerRegionAndKindAndReplacedWhenSavedAgain(t *testing.T) {
+	s, ctx := open(t)
+	if err := s.SavePlace(ctx, "busan", "places-cafes", []byte(`{"venues":[{"name":"처음"}]}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SavePlace(ctx, "busan", "places-campsites", []byte(`{"venues":[]}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SavePlace(ctx, "busan", "places-cafes", []byte(`{"venues":[{"name":"나중"}]}`)); err != nil {
+		t.Fatal(err)
+	}
+	all, err := s.AllPlaces(ctx)
+	if err != nil || len(all) != 2 {
+		t.Fatalf("all = %v err = %v, want two rows", all, err)
+	}
+	var b struct {
+		Venues []struct{ Name string } `json:"venues"`
+	}
+	if err := json.Unmarshal(all[placesync.Key("busan", "places-cafes")].Payload, &b); err != nil || b.Venues[0].Name != "나중" {
+		t.Fatalf("payload = %s", all[placesync.Key("busan", "places-cafes")].Payload)
 	}
 }

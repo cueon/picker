@@ -17,6 +17,7 @@ import (
 	"github.com/pressly/goose/v3"
 
 	"picker/application/abroadsync"
+	"picker/application/placesync"
 	"picker/application/questionsync"
 	"picker/application/snapshot"
 )
@@ -235,6 +236,35 @@ func (s *Store) Payloads(ctx context.Context, snapshotID int64) (map[string][]by
 			return nil, err
 		}
 		out[slug] = payload
+	}
+	return out, rows.Err()
+}
+
+// SavePlace keeps a region's board for one kind of place, replacing an older one.
+func (s *Store) SavePlace(ctx context.Context, region, leaf string, payload []byte) error {
+	_, err := s.pool.Exec(ctx, `
+		INSERT INTO place_board (region, leaf, payload) VALUES ($1, $2, $3)
+		ON CONFLICT (region, leaf) DO UPDATE SET payload = EXCLUDED.payload, fetched_at = now()`,
+		region, leaf, payload)
+	return err
+}
+
+// AllPlaces returns every stored board, by placesync.Key.
+func (s *Store) AllPlaces(ctx context.Context) (map[string]placesync.Stored, error) {
+	rows, err := s.pool.Query(ctx, `SELECT region, leaf, payload, fetched_at FROM place_board`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]placesync.Stored{}
+	for rows.Next() {
+		var region, leaf string
+		var payload []byte
+		var at time.Time
+		if err := rows.Scan(&region, &leaf, &payload, &at); err != nil {
+			return nil, err
+		}
+		out[placesync.Key(region, leaf)] = placesync.Stored{Payload: payload, FetchedAt: at}
 	}
 	return out, rows.Err()
 }
