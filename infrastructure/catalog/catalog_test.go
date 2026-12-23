@@ -9,6 +9,7 @@ import (
 	"picker/domain/abroad"
 	"picker/domain/directory"
 	"picker/domain/match"
+	"picker/domain/place"
 	"picker/domain/ranking"
 	"picker/domain/situation"
 )
@@ -259,6 +260,40 @@ func TestShippedOriginsKnowTheJapanTripBrands(t *testing.T) {
 	} {
 		if got := o.Of(name); got != want {
 			t.Errorf("%s = %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestLoadRegionsRefusesADuplicateAndAPointOutsideKorea(t *testing.T) {
+	for name, content := range map[string]string{
+		"duplicate": "- {slug: a, name: A, lat: 37.5, lon: 127}\n- {slug: a, name: B, lat: 37.5, lon: 127}\n",
+		"outside":   "- {slug: a, name: A, lat: 51.5, lon: -0.1}\n",
+		"no name":   "- {slug: a, lat: 37.5, lon: 127}\n",
+	} {
+		if _, err := LoadRegions(write(t, content)); err == nil {
+			t.Errorf("%s: want an error", name)
+		}
+	}
+}
+
+func TestShippedRegionsAreUsableAndEachKindHasAnAnswer(t *testing.T) {
+	list, err := LoadRegions("../../data/regions.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) < 60 {
+		t.Fatalf("regions = %d", len(list))
+	}
+	names := map[string]bool{}
+	for _, r := range list {
+		if names[r.Name] {
+			t.Errorf("two regions are called %q, a visitor could not tell them apart", r.Name)
+		}
+		names[r.Name] = true
+	}
+	for _, k := range place.Kinds {
+		if k.Key == "" || k.Label == "" {
+			t.Errorf("kind %+v is incomplete", k)
 		}
 	}
 }

@@ -1,0 +1,79 @@
+# 지역별 중심 좌표다. GenRank.com 이 주는 정보가 아니라 우리가 적은 것이고, 그 지역의 날씨를 읽고
+# "내 위치"에서 가장 가까운 지역을 찾는 데만 쓰므로 몇 킬로미터의 오차는 괜찮다.
+# slug 는 GenRank.com 의 /regions 가 주는 slug 다(2026-12-23 에 확인). 이름은 같은 이름이 겹치는
+# 곳(서구)을 알아보게 우리가 고쳐 적었다.
+- {slug: seoul-jongno, name: 서울 종로구, lat: 37.5735, lon: 126.9790}
+- {slug: seoul-jung, name: 서울 중구, lat: 37.5641, lon: 126.9979}
+- {slug: seoul-yongsan, name: 서울 용산구, lat: 37.5326, lon: 126.9906}
+- {slug: seoul-seongdong, name: 서울 성동구, lat: 37.5634, lon: 127.0369}
+- {slug: seoul-gwangjin, name: 서울 광진구, lat: 37.5385, lon: 127.0824}
+- {slug: seoul-dongdaemun, name: 서울 동대문구, lat: 37.5744, lon: 127.0396}
+- {slug: seoul-jungnang, name: 서울 중랑구, lat: 37.6063, lon: 127.0926}
+- {slug: seoul-seongbuk, name: 서울 성북구, lat: 37.5894, lon: 127.0167}
+- {slug: seoul-gangbuk, name: 서울 강북구, lat: 37.6396, lon: 127.0257}
+- {slug: seoul-dobong, name: 서울 도봉구, lat: 37.6688, lon: 127.0471}
+- {slug: seoul-nowon, name: 서울 노원구, lat: 37.6542, lon: 127.0568}
+- {slug: seoul-eunpyeong, name: 서울 은평구, lat: 37.6027, lon: 126.9291}
+- {slug: seoul-seodaemun, name: 서울 서대문구, lat: 37.5791, lon: 126.9368}
+- {slug: seoul-mapo, name: 서울 마포구, lat: 37.5663, lon: 126.9019}
+- {slug: seoul-yangcheon, name: 서울 양천구, lat: 37.5169, lon: 126.8664}
+- {slug: seoul-gangseo, name: 서울 강서구, lat: 37.5509, lon: 126.8495}
+- {slug: seoul-guro, name: 서울 구로구, lat: 37.4954, lon: 126.8874}
+- {slug: seoul-geumcheon, name: 서울 금천구, lat: 37.4519, lon: 126.9020}
+- {slug: seoul-yeongdeungpo, name: 서울 영등포구, lat: 37.5264, lon: 126.8962}
+- {slug: seoul-dongjak, name: 서울 동작구, lat: 37.5124, lon: 126.9393}
+- {slug: seoul-gwanak, name: 서울 관악구, lat: 37.4784, lon: 126.9516}
+- {slug: seoul-seocho, name: 서울 서초구, lat: 37.4837, lon: 127.0324}
+- {slug: seoul-gangnam, name: 서울 강남구, lat: 37.5172, lon: 127.0473}
+- {slug: seoul-songpa, name: 서울 송파구, lat: 37.5145, lon: 127.1059}
+- {slug: seoul-gangdong, name: 서울 강동구, lat: 37.5301, lon: 127.1238}
+- {slug: gg-suwon, name: 수원시, lat: 37.2636, lon: 127.0286}
+- {slug: gg-bundang, name: 성남 분당구, lat: 37.3595, lon: 127.1052}
+- {slug: gg-yongin, name: 용인시, lat: 37.2411, lon: 127.1776}
+- {slug: gg-ilsan, name: 고양 일산, lat: 37.6584, lon: 126.7700}
+- {slug: gg-bucheon, name: 부천시, lat: 37.5034, lon: 126.7660}
+- {slug: gg-ansan, name: 안산시, lat: 37.3219, lon: 126.8309}
+- {slug: gg-anyang, name: 안양 동안구, lat: 37.3943, lon: 126.9568}
+- {slug: gg-namyangju, name: 남양주시, lat: 37.6360, lon: 127.2165}
+- {slug: gg-dongtan, name: 화성 동탄, lat: 37.2000, lon: 127.0950}
+- {slug: gg-pyeongtaek, name: 평택시, lat: 36.9921, lon: 127.1129}
+- {slug: gg-uijeongbu, name: 의정부시, lat: 37.7381, lon: 127.0337}
+- {slug: gg-siheung, name: 시흥시, lat: 37.3800, lon: 126.8030}
+- {slug: gg-paju, name: 파주시, lat: 37.7600, lon: 126.7800}
+- {slug: gg-gimpo, name: 김포시, lat: 37.6153, lon: 126.7156}
+- {slug: gg-gwangmyeong, name: 광명시, lat: 37.4786, lon: 126.8644}
+- {slug: gg-gunpo, name: 군포시, lat: 37.3617, lon: 126.9352}
+- {slug: gg-hanam, name: 하남시, lat: 37.5393, lon: 127.2147}
+- {slug: gg-guri, name: 구리시, lat: 37.5943, lon: 127.1296}
+- {slug: incheon, name: 인천, lat: 37.4563, lon: 126.7052}
+- {slug: incheon-songdo, name: 인천 연수구, lat: 37.4100, lon: 126.6780}
+- {slug: incheon-bupyeong, name: 인천 부평구, lat: 37.5070, lon: 126.7219}
+- {slug: busan, name: 부산, lat: 35.1796, lon: 129.0756}
+- {slug: busan-haeundae, name: 부산 해운대구, lat: 35.1631, lon: 129.1635}
+- {slug: busan-seomyeon, name: 부산 부산진구, lat: 35.1579, lon: 129.0599}
+- {slug: daegu, name: 대구, lat: 35.8714, lon: 128.6014}
+- {slug: daegu-suseong, name: 대구 수성구, lat: 35.8581, lon: 128.6307}
+- {slug: daejeon, name: 대전, lat: 36.3504, lon: 127.3845}
+- {slug: daejeon-dunsan, name: 대전 둔산, lat: 36.3515, lon: 127.3785}
+- {slug: gwangju, name: 광주, lat: 35.1595, lon: 126.8526}
+- {slug: gwangju-sangmu, name: 광주 상무지구, lat: 35.1527, lon: 126.8514}
+- {slug: ulsan, name: 울산, lat: 35.5384, lon: 129.3114}
+- {slug: sejong, name: 세종, lat: 36.4800, lon: 127.2890}
+- {slug: jeju, name: 제주, lat: 33.4996, lon: 126.5312}
+- {slug: chuncheon, name: 춘천시, lat: 37.8813, lon: 127.7298}
+- {slug: wonju, name: 원주시, lat: 37.3422, lon: 127.9202}
+- {slug: gangneung, name: 강릉시, lat: 37.7519, lon: 128.8761}
+- {slug: cheongju, name: 청주시, lat: 36.6424, lon: 127.4890}
+- {slug: cheonan, name: 천안시, lat: 36.8151, lon: 127.1139}
+- {slug: asan, name: 아산시, lat: 36.7898, lon: 127.0018}
+- {slug: jeonju, name: 전주시, lat: 35.8242, lon: 127.1480}
+- {slug: iksan, name: 익산시, lat: 35.9483, lon: 126.9577}
+- {slug: mokpo, name: 목포시, lat: 34.8118, lon: 126.3922}
+- {slug: yeosu, name: 여수시, lat: 34.7604, lon: 127.6622}
+- {slug: suncheon, name: 순천시, lat: 34.9506, lon: 127.4872}
+- {slug: pohang, name: 포항시, lat: 36.0190, lon: 129.3435}
+- {slug: gumi, name: 구미시, lat: 36.1195, lon: 128.3446}
+- {slug: changwon, name: 창원시, lat: 35.2280, lon: 128.6811}
+- {slug: gimhae, name: 김해시, lat: 35.2285, lon: 128.8894}
+- {slug: yangsan, name: 양산시, lat: 35.3350, lon: 129.0373}
+- {slug: jinju, name: 진주시, lat: 35.1800, lon: 128.1076}

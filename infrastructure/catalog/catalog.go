@@ -10,6 +10,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"picker/domain/match"
+	"picker/domain/place"
 	"picker/domain/situation"
 )
 
@@ -110,4 +111,31 @@ func LoadSlugs(path string) ([]string, error) {
 		}
 	}
 	return slugs, nil
+}
+
+// LoadRegions reads data/regions.yml: the regions we can show places for, with
+// the coordinates the weather is read at.
+func LoadRegions(path string) ([]place.Region, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var list []place.Region
+	if err := yaml.Unmarshal(raw, &list); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	seen := map[string]bool{}
+	for _, r := range list {
+		if r.Slug == "" || r.Name == "" {
+			return nil, fmt.Errorf("%s: every region needs a slug and a name", path)
+		}
+		if seen[r.Slug] {
+			return nil, fmt.Errorf("%s: duplicate region %q", path, r.Slug)
+		}
+		seen[r.Slug] = true
+		if r.Lat < 33 || r.Lat > 39 || r.Lon < 124 || r.Lon > 132 {
+			return nil, fmt.Errorf("%s: region %q is outside Korea (%.4f, %.4f)", path, r.Slug, r.Lat, r.Lon)
+		}
+	}
+	return list, nil
 }
