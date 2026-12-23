@@ -75,7 +75,7 @@ export function PlaceView({ slug, heading = false }: { slug: string; heading?: b
 
   const { region, boards } = places.data;
   const waiting = weather.data === undefined && !weather.error;
-  const verdict = judge(weather.data ?? null, region.name);
+  const verdict = judge(weather.data ?? null);
   const ordered = orderKinds(boards, verdict.mode);
   const week = boards[0]?.board.week ?? "";
 

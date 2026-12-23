@@ -28,16 +28,16 @@ export function skyText(code: number): string {
   return "흐림";
 }
 
-const COLD = 0; // 체감 이 온도 이하면 밖에 오래 있기 힘들다고 본다.
-const HOT = 31;
+const COLD = 5; // 체감 이 온도 이하면 밖에 오래 있기 힘들다고 본다.
+const HOT = 30;
 const WINDY = 10; // 초속 미터
 
 /**
  * 날씨로 실내와 야외 중 어느 쪽을 먼저 보여 줄지 정한다. 기준은 Picker가 정한 것이고
- * GenRank.com 이 말하는 것이 아니다: 비나 눈이나 천둥, 체감 0도 이하, 체감 31도 이상,
+ * GenRank.com 이 말하는 것이 아니다: 비나 눈이나 천둥, 체감 5도 이하, 체감 30도 이상,
  * 초속 10미터 이상의 바람이면 실내, 아니면 야외.
  */
-export function judge(w: Weather | null, place: string): Verdict {
+export function judge(w: Weather | null): Verdict {
   if (!w) {
     return { mode: "none", summary: "", reason: "날씨를 불러오지 못해서 기본 순서로 보여 드려요." };
   }
@@ -51,12 +51,12 @@ export function judge(w: Weather | null, place: string): Verdict {
   else if (w.feels >= HOT) why = `체감 ${feels}도로 더워서`;
   else if (w.wind >= WINDY) why = `바람이 초속 ${Math.round(w.wind)}미터로 세서`;
   if (why) {
-    return { mode: "indoor", summary, reason: `지금 ${place}은 ${summary}예요. ${why} 실내인 곳을 먼저 보여 드려요.` };
+    return { mode: "indoor", summary, reason: `${why} 실내인 곳을 먼저 보여 드려요.` };
   }
   return {
     mode: "outdoor",
     summary,
-    reason: `지금 ${place}은 ${summary}이고 비도 바람도 심하지 않아요. 바깥에 나가기 좋아서 야외인 곳을 먼저 보여 드려요.`,
+    reason: "비도 바람도 없고 춥거나 덥지도 않아서 바깥에 나가기 좋아요. 야외인 곳을 먼저 보여 드려요.",
   };
 }
 

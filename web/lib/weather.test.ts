@@ -6,33 +6,35 @@ const clear: Weather = { code: 0, temp: 15, feels: 14, precip: 0, wind: 2 };
 
 describe("judge", () => {
   it("sends people indoors when it rains, and says why", () => {
-    const v = judge({ ...clear, code: 63, precip: 1.2, temp: 4, feels: 2 }, "서울 서초구");
+    const v = judge({ ...clear, code: 63, precip: 1.2, temp: 4, feels: 8 });
     expect(v.mode).toBe("indoor");
     expect(v.summary).toBe("비, 4도");
     expect(v.reason).toContain("비가 오고 있어서");
-    expect(v.reason).toContain("서울 서초구");
+    expect(v.reason).toBe("비가 오고 있어서 실내인 곳을 먼저 보여 드려요.");
   });
 
   it("treats snow, thunder and any measured rain as wet", () => {
-    expect(judge({ ...clear, code: 73 }, "x").reason).toContain("눈이 오고 있어서");
-    expect(judge({ ...clear, code: 95 }, "x").reason).toContain("천둥 번개");
-    expect(judge({ ...clear, code: 3, precip: 0.2 }, "x").mode).toBe("indoor");
+    expect(judge({ ...clear, code: 73 }).reason).toContain("눈이 오고 있어서");
+    expect(judge({ ...clear, code: 95 }).reason).toContain("천둥 번개");
+    expect(judge({ ...clear, code: 3, precip: 0.2 }).mode).toBe("indoor");
   });
 
-  it("sends people indoors when it is freezing, scorching or very windy", () => {
-    expect(judge({ ...clear, temp: 3, feels: -2 }, "x").reason).toContain("체감 -2도로 추워서");
-    expect(judge({ ...clear, temp: 33, feels: 36 }, "x").reason).toContain("체감 36도로 더워서");
-    expect(judge({ ...clear, wind: 12 }, "x").reason).toContain("초속 12미터로 세서");
+  it("sends people indoors when it is cold, hot or very windy", () => {
+    expect(judge({ ...clear, temp: 3, feels: -2 }).reason).toContain("체감 -2도로 추워서");
+    expect(judge({ ...clear, temp: 7, feels: 5 }).mode).toBe("indoor");
+    expect(judge({ ...clear, temp: 8, feels: 6 }).mode).toBe("outdoor");
+    expect(judge({ ...clear, temp: 33, feels: 36 }).reason).toContain("체감 36도로 더워서");
+    expect(judge({ ...clear, wind: 12 }).reason).toContain("초속 12미터로 세서");
   });
 
   it("sends people outdoors on a mild dry day", () => {
-    const v = judge(clear, "부산");
+    const v = judge(clear);
     expect(v.mode).toBe("outdoor");
     expect(v.reason).toContain("야외인 곳을 먼저");
   });
 
   it("claims nothing when the weather could not be read", () => {
-    const v = judge(null, "부산");
+    const v = judge(null);
     expect(v.mode).toBe("none");
     expect(v.summary).toBe("");
     expect(v.reason).toContain("기본 순서");
