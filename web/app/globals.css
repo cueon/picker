@@ -397,3 +397,29 @@ main:has(input) ~ .prerender, main:has(.paper) ~ .prerender, main:has(.cards) ~ 
 .jp-answer { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--line); }
 .jp-label { font-size: .78rem; font-weight: 700; color: var(--accent-strong); margin-bottom: 2px; }
 .origin { margin-left: 6px; font-size: .76rem; color: var(--muted); }
+
+/* 오늘 어디 가지: 동네, 날씨, 날씨에 맞춘 장소 */
+.today { display: grid; gap: 12px; margin: 6px 0 26px; }
+.today-bar { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; }
+.today-pick { display: grid; gap: 4px; font-size: .78rem; font-weight: 700; color: var(--muted); }
+.today-pick select { font: inherit; font-size: 1rem; font-weight: 700; color: var(--ink); padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--field); }
+.locate { white-space: nowrap; }
+.placeview { display: grid; gap: 14px; }
+.region-title { margin: 0; font-size: 1.6rem; letter-spacing: -.02em; }
+.weather { display: grid; gap: 3px; padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--accent); background: var(--tint); }
+.weather-now { font-size: .86rem; color: var(--accent-strong); }
+.weather-now strong { font-size: 1.05rem; }
+.weather-why { font-weight: 700; }
+.kind { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.kind h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+.tag { font-size: .72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--tint); color: var(--accent-strong); }
+.venues { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.venue { display: grid; gap: 3px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.venue:first-child { border-top: 0; padding-top: 0; }
+.venue-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.venue-name { font-weight: 800; font-size: 1.02rem; }
+.venue-line { font-size: .84rem; color: var(--muted); }
+.dots { display: inline-flex; gap: 3px; flex: none; }
+.dots span { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--accent); }
+.dots span.on { background: var(--accent); }
+.kind .srclink { justify-self: start; }

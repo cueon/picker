@@ -5,7 +5,7 @@ import { themeInitScript } from "@/lib/theme";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
 
-const title = "Picker: 뭐 사지? AI한테 물어봐요";
+const title = "Picker: 오늘 어디 가지, 뭐 사지? AI한테 물어봐요";
 const description =
   "이사, 입학, 캠핑처럼 살 게 많을 때 항목마다 AI가 추천한 브랜드를 한 장으로 모아 드려요. 데이터 출처: GenRank.com";
 
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     type: "website",
     locale: "ko_KR",
     siteName: "Picker",
-    images: [{ url: "/og.png", width: 1200, height: 630, alt: "Picker: 뭐 사지? AI한테 물어봐요" }],
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "Picker: 오늘 어디 가지, 뭐 사지? AI한테 물어봐요" }],
   },
   twitter: { card: "summary_large_image", title, description, images: ["/og.png"] },
 };
