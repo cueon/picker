@@ -96,7 +96,7 @@ func (h *Handler) homePage() pageData {
 		}
 		b.WriteString(`<h2>이번 주 달라진 것</h2><ul>` + strings.Join(moved, "") + `</ul>`)
 	}
-	b.WriteString(`<p><a href="/quiz/">오늘의 AI 맞히기</a>: 두 브랜드 중 AI가 더 많이 추천한 쪽을 맞히는 매일 5문제 퀴즈예요. 정답은 GenRank.com의 이번 주 순위입니다.</p>`)
+	b.WriteString(`<p><a href="/quiz/">오늘의 AI 맞히기</a></p>`)
 	b.WriteString(`<p>체크리스트의 항목을 샀다고 표시하면 이 브라우저에 저장되어, 다음에 열어도 이어서 볼 수 있고 주가 바뀐 뒤 다시 열면 바뀐 1위도 알려 드려요.</p>`)
 	b.WriteString(`<p>물건, 카테고리, 브랜드를 검색하면 AI가 많이 추천한 순서로 보여 드려요.`)
 	b.WriteString(sourceLine(st) + `</p>`)
