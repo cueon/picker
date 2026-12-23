@@ -1,6 +1,7 @@
 package api
 
 import (
+	"image/png"
 	"net/http"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 )
 
 const shellHTML = `<!DOCTYPE html><html><head><title>Picker: 뭐 사지? AI한테 물어봐요</title>` +
+	`<meta name="twitter:image" content="https://example.test/og.png"/>` +
 	`<meta name="description" content="기본 설명"/>` +
 	`<meta property="og:title" content="Picker: 뭐 사지? AI한테 물어봐요"/>` +
 	`<meta property="og:description" content="기본 설명"/>` +
@@ -152,5 +154,36 @@ func TestBrandHasAnAddressOfItsOwnAndSituationsLinkToIt(t *testing.T) {
 	}
 	if rec := get(t, h, "/brand/x"); rec.Code != 301 {
 		t.Errorf("slash-less = %d, want 301", rec.Code)
+	}
+}
+
+func TestEachPageNamesItsOwnPreviewPicture(t *testing.T) {
+	h := pagesServer()
+	body := get(t, h, "/situation/move/").Body.String()
+	if !strings.Contains(body, `og:image" content="https://example.test/og/situation/move.png"`) || !strings.Contains(body, `twitter:image" content="https://example.test/og/situation/move.png"`) {
+		t.Errorf("situation page keeps the shared picture:\n%s", body[:600])
+	}
+	home := get(t, h, "/").Body.String()
+	if !strings.Contains(home, `og:image" content="https://example.test/og.png"`) {
+		t.Error("the home page lost the shared picture")
+	}
+}
+
+func TestPreviewPicturesAreRealPNGsOfTheRightSize(t *testing.T) {
+	h := pagesServer()
+	for _, path := range []string{"/og/situation/move.png", "/og/category/movie.png"} {
+		rec := get(t, h, path)
+		if rec.Code != 200 || rec.Header().Get("Content-Type") != "image/png" {
+			t.Fatalf("%s = %d %s", path, rec.Code, rec.Header().Get("Content-Type"))
+		}
+		cfg, err := png.DecodeConfig(rec.Body)
+		if err != nil || cfg.Width != 1200 || cfg.Height != 630 {
+			t.Errorf("%s: %v %+v", path, err, cfg)
+		}
+	}
+	for _, path := range []string{"/og/situation/none.png", "/og/unknown/x.png"} {
+		if rec := get(t, h, path); rec.Code != 404 {
+			t.Errorf("%s = %d, want 404", path, rec.Code)
+		}
 	}
 }

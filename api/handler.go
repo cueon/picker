@@ -63,6 +63,7 @@ func (h *Handler) Routes() http.Handler {
 		mux.HandleFunc("GET /api/topics", h.Limit.limited(h.topic))
 	}
 	mux.HandleFunc("GET /api/abroad", h.abroad)
+	mux.HandleFunc("GET /og/{kind}/{name}", h.ogImage)
 	mux.HandleFunc("GET /api/quiz", h.quizToday)
 	mux.HandleFunc("GET /api/quiz/answer", h.quizAnswer)
 	mux.HandleFunc("GET /api/brands/{id}", h.brand)

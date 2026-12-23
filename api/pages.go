@@ -26,6 +26,7 @@ type pageData struct {
 	desc     string
 	path     string // the page's own path, for the canonical address
 	body     string // HTML, already escaped
+	image    string // path of the preview picture of this page, when it has its own
 	redirect string // set instead of the rest to send the visitor to the address with a slash
 }
 
@@ -209,7 +210,7 @@ func (h *Handler) situationPage(r *http.Request, id string) (pageData, bool) {
 		}
 		b.WriteString(`<p>` + sourceLine(st) + `</p>`)
 		desc := sit.Desc + ". 항목마다 AI가 많이 추천한 브랜드: " + topNames(res) + ". 데이터 출처: GenRank.com"
-		return pageData{shell: "/situation/index.html", title: sit.Name + " 준비물: AI가 많이 추천한 브랜드 | Picker", desc: clip(desc, 150), path: "/situation/" + url.PathEscape(sit.ID) + "/", body: b.String()}, true
+		return pageData{shell: "/situation/index.html", title: sit.Name + " 준비물: AI가 많이 추천한 브랜드 | Picker", desc: clip(desc, 150), path: "/situation/" + url.PathEscape(sit.ID) + "/", image: "/og/situation/" + url.PathEscape(sit.ID) + ".png", body: b.String()}, true
 	}
 	return pageData{}, false
 }
@@ -242,7 +243,7 @@ func (h *Handler) categoryPage(r *http.Request, key string) (pageData, bool) {
 	b.WriteString(`</ol><p><a href="` + genRankPage(pg.Key) + `">GenRank.com에서 이 카테고리 순위 보기</a>.`)
 	b.WriteString(` 출처: GenRank.com, 기준 ` + html.EscapeString(pg.Week) + `.</p>`)
 	desc := pg.Name + ": AI가 많이 추천한 브랜드 " + strings.Join(top, ", ") + ". 기준 " + pg.Week + ". 데이터 출처: GenRank.com"
-	return pageData{shell: "/category/index.html", title: pg.Name + " AI 추천 브랜드 순위 | Picker", desc: clip(desc, 150), path: "/category/" + url.PathEscape(pg.Key) + "/", body: b.String()}, true
+	return pageData{shell: "/category/index.html", title: pg.Name + " AI 추천 브랜드 순위 | Picker", desc: clip(desc, 150), path: "/category/" + url.PathEscape(pg.Key) + "/", image: "/og/category/" + url.PathEscape(pg.Key) + ".png", body: b.String()}, true
 }
 
 // clip shortens s to n letters for a search result snippet.
@@ -261,6 +262,7 @@ var (
 	reOGDesc  = regexp.MustCompile(`<meta property="og:description" content="[^"]*"/>`)
 	reTwTitle = regexp.MustCompile(`<meta name="twitter:title" content="[^"]*"/>`)
 	reTwDesc  = regexp.MustCompile(`<meta name="twitter:description" content="[^"]*"/>`)
+	reTwImage = regexp.MustCompile(`<meta name="twitter:image" content="[^"]*"/>`)
 	reOGImage = regexp.MustCompile(`<meta property="og:image" content="([^"]*)/og\.png"/>`)
 )
 
@@ -284,6 +286,11 @@ func render(shell []byte, pd pageData) []byte {
 	if m := reOGImage.FindStringSubmatch(s); m != nil && pd.path != "" {
 		canonical := html.EscapeString(m[1] + pd.path)
 		s = strings.Replace(s, "</head>", `<link rel="canonical" href="`+canonical+`"/><meta property="og:url" content="`+canonical+`"/></head>`, 1)
+	}
+	if m := reOGImage.FindStringSubmatch(s); m != nil && pd.image != "" {
+		img := html.EscapeString(m[1] + pd.image)
+		s = reOGImage.ReplaceAllLiteralString(s, `<meta property="og:image" content="`+img+`"/>`)
+		s = reTwImage.ReplaceAllLiteralString(s, `<meta name="twitter:image" content="`+img+`"/>`)
 	}
 	if pd.body != "" {
 		if i := strings.LastIndex(s, "</body>"); i >= 0 {
@@ -384,6 +391,7 @@ func (h *Handler) brandPage(id string) (pageData, bool) {
 		title: b.Name + ": AI가 추천한 카테고리와 순위 | Picker",
 		desc:  clip(desc, 150),
 		path:  "/brand/" + url.PathEscape(id) + "/",
+		image: "/og/brand/" + url.PathEscape(id) + ".png",
 		body:  sb.String(),
 	}, true
 }

@@ -136,6 +136,7 @@ func (h *Handler) abroadSite() pageData {
 		title: "AI도 자국 브랜드를 밀까요: 한국어와 일본어로 물은 AI의 1위 | Picker",
 		desc:  "같은 물건을 한국어와 일본어로 물을 때 AI가 꼽는 브랜드를 나란히 보여 줍니다. 순위는 GenRank.com 데이터입니다.",
 		path:  "/abroad/",
+		image: "/og/abroad/main.png",
 		body:  b.String(),
 	}
 }
