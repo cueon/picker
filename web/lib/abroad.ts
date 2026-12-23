@@ -36,17 +36,3 @@ export function evidenceText(r: AbroadRow): string {
   const note = (o: Origin) => (o === "KR" ? "(한국 브랜드)" : o === "JP" ? "(일본 브랜드)" : o === "ETC" ? "(그 밖의 나라)" : "");
   return `${r.label}: 한국어 1위 ${r.kr[0].name}${note(r.kr[0].origin)}, 일본어 1위 ${r.jp[0].name}${note(r.jp[0].origin)}`;
 }
-
-/** 두 1위가 서로 다른 나라 브랜드일 때만 "나라가 달라졌다"고 말한다. 이름이 다른 글자로 적힌 같은 브랜드를 다르다고 하지 않기 위해서다. */
-export function flipNote(r: AbroadRow): string {
-  const a = r.kr[0];
-  const b = r.jp[0];
-  if (!a || !b) return "";
-  if (a.origin && b.origin && a.origin !== b.origin) {
-    return `같은 물건인데 한국어로 물으면 ${originText(a.origin)} 브랜드, 일본어로 물으면 ${originText(b.origin)} 브랜드가 1위예요.`;
-  }
-  if (a.origin && a.origin === b.origin) {
-    return `이 물건은 두 언어 모두 ${originText(a.origin)} 브랜드가 1위예요.`;
-  }
-  return "";
-}
