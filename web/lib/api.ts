@@ -66,6 +66,9 @@ export type SituationItem = {
   found: boolean;
   picks: Pick[];
   agreement?: Record<string, Agreement>;
+  /** For a situation with market "ja": the first places when the AI services are asked in Japanese. */
+  japanese?: AbroadPick[];
+  japaneseWeek?: string;
 };
 export type SituationResult = {
   week: string;
@@ -75,6 +78,8 @@ export type SituationResult = {
   desc: string;
   /** The day the situation is about ("입주일"), when it can be laid out on a calendar. */
   anchor?: string;
+  /** "ja" when each item also shows the answer to the same question in Japanese. */
+  market?: "ja";
   items: SituationItem[];
   found: number;
   /** Made on the spot from a searched word. */

@@ -11,6 +11,7 @@ import { RankNo } from "@/components/RankNo";
 import { TrendMark } from "@/components/TrendMark";
 import { changeText, getSituation, getTopic } from "@/lib/api";
 import { highlightText } from "@/lib/agreement";
+import { originText } from "@/lib/abroad";
 import { favoriteText } from "@/lib/favorite";
 import { shopHref } from "@/lib/shop";
 import { useLoad } from "@/lib/useLoad";
@@ -195,6 +196,12 @@ function SituationView() {
           </div>
         )}
 
+        {data.market === "ja" && (
+          <p className="market-note">
+            같은 물건을 한국어와 일본어로 물어 본 GenRank.com 순위를 항목마다 나란히 놓았어요. 일본어 1위는 일본 현지 AI가 꼽는 것에 가깝고,
+            한국어 1위와 다르면 일본에서 살펴볼 이유가 됩니다. 가격이 더 싼지는 말해 주지 않아요.
+          </p>
+        )}
         <hr className="rule" />
         {data.items.map((item) => (
           <div className="item" key={item.label}>
@@ -238,6 +245,20 @@ function SituationView() {
               ))
             ) : (
               <div className="note">이번 주 순위 데이터가 없어요</div>
+            )}
+            {item.japanese && item.japanese.length > 0 && (
+              <div className="jp-answer">
+                <div className="jp-label">일본어로 물으면{item.japaneseWeek ? ` (기준 ${item.japaneseWeek})` : ""}</div>
+                {item.japanese.map((p) => (
+                  <div className="row pick" key={p.rank + p.name}>
+                    <span>
+                      <RankNo rank={p.rank} />
+                      {p.name}
+                      {p.origin && <span className="origin">{originText(p.origin)} 브랜드</span>}
+                    </span>
+                  </div>
+                ))}
+              </div>
             )}
           </div>
         ))}

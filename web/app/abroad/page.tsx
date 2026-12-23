@@ -78,6 +78,9 @@ export default function AbroadPage() {
           날짜로 준비 일정 만들기
         </Link>
       </div>
+      <p className="hint">
+        이 차이를 쓸 곳: <Link href="/situation/japan-trip/">일본 여행 쇼핑</Link>은 항목마다 일본어 AI의 1위를 한국어 1위와 나란히 보여 줍니다.
+      </p>
       <p className="hint">순위는 AI가 많이 추천한 정도이며 제품의 품질이나 판매 순위가 아닙니다. 가격과 후기는 쇼핑몰에서 확인해 주세요.</p>
       <Footer week={data.krWeek} />
     </>

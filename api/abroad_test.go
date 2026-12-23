@@ -93,3 +93,58 @@ func TestHomeFirstHTMLLeadsWithTheFinding(t *testing.T) {
 		}
 	}
 }
+
+func tripServer(jp fakeAbroad) http.Handler {
+	h := &Handler{
+		State: fixedState{testState()},
+		Web: fstest.MapFS{
+			"index.html":           {Data: []byte(shellHTML)},
+			"situation/index.html": {Data: []byte(shellHTML)},
+		},
+		Situations: []situation.Situation{{ID: "trip", Name: "여행 쇼핑", Desc: "가서 살 것", Market: "ja", Items: []situation.SituationItem{
+			{Label: "스마트폰", Category: "phone"},
+			{Label: "영화", Category: "movie"},
+		}}},
+		Abroad:  jp,
+		Origins: abroad.NewOrigins(map[string][]string{"KR": {"삼성"}, "JP": {"パナソニック"}}),
+	}
+	return h.Routes()
+}
+
+func TestAJapanMarketSituationCarriesTheJapaneseFirstPlaces(t *testing.T) {
+	h := tripServer(fakeAbroad{"phone": jpEntry("2026-11-29", "パナソニック", "Apple")})
+	rec, out := do(t, h, "GET", "/api/situations/trip", "")
+	if rec.Code != 200 || out["market"] != "ja" {
+		t.Fatalf("status %d market %v", rec.Code, out["market"])
+	}
+	items := out["items"].([]any)
+	phone := items[0].(map[string]any)
+	jp := phone["japanese"].([]any)
+	first := jp[0].(map[string]any)
+	if len(jp) != 2 || first["name"] != "パナソニック" || first["origin"] != "JP" || phone["japaneseWeek"] != "2026-11-29" {
+		t.Fatalf("phone = %v", phone)
+	}
+	if _, has := items[1].(map[string]any)["japanese"]; has {
+		t.Errorf("an item without a stored Japanese answer must not carry one")
+	}
+}
+
+func TestAJapanMarketSituationSaysItInTheFirstHTML(t *testing.T) {
+	h := tripServer(fakeAbroad{"phone": jpEntry("2026-11-29", "パナソニック", "Apple")})
+	body := get(t, h, "/situation/trip/").Body.String()
+	for _, want := range []string{"한국어와 일본어로 물어", "일본어로 물으면 AI의 1위는 パナソニック(일본 브랜드)", "가격이 더 싼지는 말해 주지 않습니다"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("first HTML lacks %q", want)
+		}
+	}
+}
+
+func TestASituationWithoutAMarketIgnoresTheJapaneseAnswers(t *testing.T) {
+	h := abroadServer(fakeAbroad{"phone": jpEntry("2026-11-29", "パナソニック")})
+	_, out := do(t, h, "GET", "/api/situations/s", "")
+	for _, it := range out["items"].([]any) {
+		if _, has := it.(map[string]any)["japanese"]; has {
+			t.Fatalf("item = %v", it)
+		}
+	}
+}

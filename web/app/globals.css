@@ -393,3 +393,7 @@ main:has(input) ~ .prerender, main:has(.paper) ~ .prerender, main:has(.cards) ~ 
 .finding-card strong { font-size: 1.1rem; letter-spacing: -.01em; }
 .finding-card span:not(.finding-label) { font-size: .92rem; }
 .finding-evidence { margin: 6px 0 2px; padding-left: 18px; display: grid; gap: 3px; font-size: .86rem; color: var(--ink); }
+.market-note { margin: 10px 0 0; font-size: .9rem; color: var(--muted); }
+.jp-answer { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--line); }
+.jp-label { font-size: .78rem; font-weight: 700; color: var(--accent-strong); margin-bottom: 2px; }
+.origin { margin-left: 6px; font-size: .76rem; color: var(--muted); }

@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"picker/application/snapshot"
+	"picker/domain/abroad"
 	"picker/domain/situation"
 )
 
@@ -189,6 +190,9 @@ func (h *Handler) situationPage(r *http.Request, id string) (pageData, bool) {
 		if sit.Anchor != "" {
 			b.WriteString(`<p>` + html.EscapeString(sit.Anchor) + `을 정하면 항목마다 언제까지 챙길지 날짜로 펼쳐지고, 그 일정을 캘린더 파일로 내려받거나 구독할 수 있어요. 일정 메모에는 그 주 AI 추천 상위 브랜드가 적힙니다. 챙길 시점은 Picker가 정한 권장값입니다.</p>`)
 		}
+		if sit.Market == "ja" {
+			b.WriteString(`<p>같은 물건을 한국어와 일본어로 물어 본 GenRank.com 순위를 항목마다 나란히 놓았어요. 일본어 1위는 일본 현지 AI가 꼽는 것에 가깝고, 한국어 1위와 다르면 일본에서 살펴볼 이유가 됩니다. 가격이 더 싼지는 말해 주지 않습니다.</p>`)
+		}
 		b.WriteString(`<p>항목을 샀다고 체크하면 이 브라우저에 저장되고, 주가 바뀐 뒤 다시 열면 바뀐 1위도 알려 드려요.</p>`)
 		for i, it := range res.Items {
 			b.WriteString(`<h2>` + html.EscapeString(it.Label) + `</h2>`)
@@ -209,6 +213,9 @@ func (h *Handler) situationPage(r *http.Request, id string) (pageData, bool) {
 				fmt.Fprintf(&b, "<li>%d위 %s%s</li>", p.Rank, brandLink(p.BrandID, p.Name), links)
 			}
 			b.WriteString(`</ol>`)
+			if len(it.Japanese) > 0 {
+				b.WriteString(`<p>일본어로 물으면 AI의 1위는 ` + html.EscapeString(it.Japanese[0].Name) + originNote(it.Japanese[0].Origin) + `입니다. 일본어 순위 상위 ` + fmt.Sprint(len(it.Japanese)) + `개: ` + html.EscapeString(pickNames(it.Japanese)) + `.</p>`)
+			}
 			if i < len(sit.Items) {
 				b.WriteString(`<p><a href="` + genRankPage(sit.Items[i].Category) + `">GenRank.com에서 이 카테고리 순위 보기</a></p>`)
 			}
@@ -399,4 +406,12 @@ func (h *Handler) brandPage(id string) (pageData, bool) {
 		image: "/og/brand/" + url.PathEscape(id) + ".png",
 		body:  sb.String(),
 	}, true
+}
+
+func pickNames(ps []abroad.Pick) string {
+	names := make([]string, 0, len(ps))
+	for _, p := range ps {
+		names = append(names, p.Name)
+	}
+	return strings.Join(names, ", ")
 }

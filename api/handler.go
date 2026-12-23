@@ -143,6 +143,7 @@ func (h *Handler) situation(w http.ResponseWriter, r *http.Request) {
 // stored. When some are missing it starts fetching them in the background and
 // asks for a quicker look-again, since the answer is not complete yet.
 func (h *Handler) withAgreement(ctx context.Context, sit situation.Situation, res situation.Result, maxAge time.Duration) (situation.Result, time.Duration) {
+	res = h.withJapanese(sit, res)
 	if h.Lookup == nil {
 		return res, maxAge
 	}

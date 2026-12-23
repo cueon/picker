@@ -84,3 +84,31 @@
     - label: 보조배터리
       category: products-electronics-power
       lead: 5
+- id: japan-trip
+  name: 일본 여행 쇼핑
+  desc: 일본에 가서 살 것
+  market: ja
+  keywords: [일본 여행, 일본 쇼핑, 일본 가면, 도쿄 여행, 오사카 여행, 돈키호테, 일본 직구]
+  items:
+    - label: 스킨케어
+      category: products-beauty-skincare
+    - label: 마스크팩
+      category: products-beauty-masks
+    - label: 선케어와 자외선 차단제
+      category: products-beauty-suncare
+    - label: 헤어케어
+      category: products-beauty-haircare
+    - label: 구강 케어
+      category: products-beauty-oral
+    - label: 일반의약품과 상비약
+      category: products-health-otc
+    - label: 비타민과 영양제
+      category: products-health-vitamins
+    - label: 스낵과 과자
+      category: products-food-snacks
+    - label: 라면과 간편식
+      category: products-food-instant
+    - label: 소스와 조미료
+      category: products-food-condiments
+    - label: 펜과 필기구
+      category: products-office-pens

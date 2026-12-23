@@ -186,6 +186,9 @@ func TestShippedSituationsAllHaveALeadAndAnAnchor(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, s := range list {
+		if s.Market != "" {
+			continue // a list to shop from in another country has no day to count back from
+		}
 		if s.Anchor == "" {
 			t.Errorf("%s has no anchor", s.ID)
 		}
@@ -224,5 +227,38 @@ func TestShippedOriginsTagRealNamesFromBothMarkets(t *testing.T) {
 func TestLoadOriginsRejectsAnUnknownCountryCode(t *testing.T) {
 	if _, err := LoadOrigins(write(t, "XX: [a]\n")); err == nil {
 		t.Fatal("want an error")
+	}
+}
+
+func TestShippedJapanTripAsksTheJapaneseAnswerAndNeedsNoDay(t *testing.T) {
+	list, err := LoadSituations("../../data/situations.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range list {
+		if s.ID != "japan-trip" {
+			continue
+		}
+		if s.Market != "ja" || s.Anchor != "" || len(s.Items) < 8 {
+			t.Errorf("japan-trip = market %q anchor %q items %d", s.Market, s.Anchor, len(s.Items))
+		}
+		return
+	}
+	t.Fatal("no japan-trip situation")
+}
+
+func TestShippedOriginsKnowTheJapanTripBrands(t *testing.T) {
+	table, err := LoadOrigins("../../data/origins.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := abroad.NewOrigins(table)
+	for name, want := range map[string]abroad.Country{
+		"パイロット「カクノ」": abroad.Japan, "ロキソニンS": abroad.Japan, "ミノン UVマイルドミルク": abroad.Japan,
+		"후시딘": abroad.Korea, "농심 신라면": abroad.Korea, "타이레놀": abroad.Foreign, "ウエラトーン 2+1 クリームタイプ": abroad.Foreign,
+	} {
+		if got := o.Of(name); got != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
 	}
 }

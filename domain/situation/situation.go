@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sort"
 
+	"picker/domain/abroad"
 	"picker/domain/index"
 	"picker/domain/ranking"
 )
@@ -18,7 +19,10 @@ type Situation struct {
 	Desc string `json:"desc"`
 	// Anchor names the day the situation is about ("입주일", "입학일"). A situation
 	// with an anchor can be laid out on a calendar: each item has a Lead.
-	Anchor string          `json:"anchor,omitempty"`
+	Anchor string `json:"anchor,omitempty"`
+	// Market is "ja" when each item also shows what the AI services answer when
+	// asked in Japanese, for a list of things to buy in Japan.
+	Market string          `json:"market,omitempty"`
 	Items  []SituationItem `json:"-"`
 	// Keywords are other words people type for this situation ("자취" for
 	// "자취 시작"), so a search finds the situation as well as single things.
@@ -61,6 +65,10 @@ type Item struct {
 	// Asked is a question the AI services were asked about this category, the
 	// evidence behind its ranking. It is only there when the questions are known.
 	Asked []string `json:"asked,omitempty"`
+	// Japanese is the first places when the AI services are asked in Japanese,
+	// for a situation whose Market is "ja"; JapaneseWeek is the week measured.
+	Japanese     []abroad.Pick `json:"japanese,omitempty"`
+	JapaneseWeek string        `json:"japaneseWeek,omitempty"`
 	// Agreement is how far the AI services agree on each pick, keyed by BrandID.
 	// It is only there once the matrix of the item's category is known.
 	Agreement map[string]ranking.Agreement `json:"agreement,omitempty"`
@@ -79,6 +87,7 @@ type Result struct {
 	Name      string     `json:"name"`
 	Desc      string     `json:"desc"`
 	Anchor    string     `json:"anchor,omitempty"` // the day the situation is about, when it has one
+	Market    string     `json:"market,omitempty"` // "ja" when items also show the Japanese answer
 	Items     []Item     `json:"items"`
 	Topic     bool       `json:"topic,omitempty"` // made on the spot from a searched word
 	Basis     string     `json:"basis,omitempty"` // for a topic: how it was found (BasisQuestions)
@@ -125,7 +134,7 @@ const (
 // the snapshot stays in the list with Found=false rather than disappearing, so
 // the screen never silently shows a shorter checklist than the one defined.
 func Build(s Situation, r Ranker) Result {
-	res := Result{ID: s.ID, Name: s.Name, Desc: s.Desc, Anchor: s.Anchor, Topic: s.Topic, Basis: s.Basis, Items: []Item{}, Favorites: []Favorite{}, Unanimous: []Highlight{}, Split: []Highlight{}, Changes: []Change{}}
+	res := Result{ID: s.ID, Name: s.Name, Desc: s.Desc, Anchor: s.Anchor, Market: s.Market, Topic: s.Topic, Basis: s.Basis, Items: []Item{}, Favorites: []Favorite{}, Unanimous: []Highlight{}, Split: []Highlight{}, Changes: []Change{}}
 	for _, it := range s.Items {
 		item := Item{Label: it.Label, Category: it.Category, Service: it.Service, Lead: it.Lead, Picks: []index.Pick{}}
 		if top, ok := r.Top(it.Category, PicksPerItem); ok && len(top.Picks) > 0 {

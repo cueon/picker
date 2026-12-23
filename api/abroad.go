@@ -9,6 +9,7 @@ import (
 
 	"picker/application/abroadsync"
 	"picker/domain/abroad"
+	"picker/domain/situation"
 )
 
 // Abroad gives the categories' answers in the other language; *abroadsync.Syncer implements it.
@@ -129,6 +130,7 @@ func (h *Handler) abroadSite() pageData {
 		}
 		b.WriteString(`</ul>`)
 		b.WriteString(`<p>` + html.EscapeString(abroadCaveat) + `</p>`)
+		b.WriteString(`<p>이 차이를 쓸 곳: <a href="/situation/japan-trip/">일본 여행 쇼핑</a>은 항목마다 일본어 AI의 1위를 한국어 1위와 나란히 보여 줍니다.</p>`)
 		b.WriteString(`<p>출처: GenRank.com, 한국 기준 ` + html.EscapeString(page.KRWeek) + `.</p>`)
 	}
 	return pageData{
@@ -183,4 +185,33 @@ func originNote(o abroad.Country) string {
 		return "(그 밖의 나라)"
 	}
 	return ""
+}
+
+// withJapanese adds, to each item of a situation that asks for it, the first
+// places the AI services gave when asked in Japanese. An item without a stored
+// answer yet is left as it is.
+func (h *Handler) withJapanese(sit situation.Situation, res situation.Result) situation.Result {
+	if sit.Market != "ja" || h.Abroad == nil || h.Origins == nil {
+		return res
+	}
+	jp := h.Abroad.All()
+	items := make([]situation.Item, len(res.Items))
+	copy(items, res.Items)
+	for i := range items {
+		entry, ok := jp[items[i].Category]
+		if !ok || len(entry.Category.Entries) == 0 {
+			continue
+		}
+		var picks []abroad.Pick
+		for j, e := range entry.Category.Entries {
+			if j >= abroadPicks {
+				break
+			}
+			picks = append(picks, abroad.Pick{Rank: e.Rank, Name: e.Name})
+		}
+		items[i].Japanese = abroad.Tag(h.Origins, picks)
+		items[i].JapaneseWeek = entry.Category.WeekStart
+	}
+	res.Items = items
+	return res
 }
