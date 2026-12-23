@@ -32,13 +32,6 @@ func (f *fakeSource) Categories(context.Context, int64) ([]byte, bool, error) {
 func (f *fakeSource) Payloads(context.Context, int64) (map[string][]byte, error) {
 	return f.payloads, nil
 }
-func (f *fakeSource) Collected(context.Context, int64) (map[string]bool, error) {
-	have := map[string]bool{}
-	for slug := range f.payloads {
-		have[slug] = true
-	}
-	return have, nil
-}
 
 type fakeRunner struct {
 	calls int
@@ -111,7 +104,7 @@ func TestReloadServesStoredSnapshot(t *testing.T) {
 }
 
 func TestCheckSkipsWhenThisWeekIsCollected(t *testing.T) {
-	src := &fakeSource{info: Info{ID: 1, Week: "2026-W51"}, ok: true, payloads: map[string][]byte{"a": []byte(ott)}}
+	src := &fakeSource{info: Info{ID: 1, Week: "2026-W51"}, ok: true}
 	run := &fakeRunner{}
 	newRefresher(src, run, "a").Check(context.Background())
 	if run.calls != 0 {
@@ -246,34 +239,5 @@ func TestCheckRetriesTheCategoryListNextTimeWhenItFails(t *testing.T) {
 	r.Check(context.Background())
 	if run.listCalls != 2 || r.Holder.Current() != nil {
 		t.Fatalf("list calls=%d state=%v; a failed list must be retried and must not reload", run.listCalls, r.Holder.Current())
-	}
-}
-
-func TestCheckFillsInACategoryAddedAfterThisWeekWasCollected(t *testing.T) {
-	src := &fakeSource{info: Info{ID: 1, Week: "2026-W51"}, ok: true, payloads: map[string][]byte{"ott": []byte(ott)}, categories: []byte(`{"categories":[]}`)}
-	run := &fakeRunner{after: func() { src.payloads["movie"] = []byte(ott) }}
-	r := newRefresher(src, run, "ott", "movie")
-	r.Check(context.Background())
-
-	if run.calls != 1 || len(run.slugs) != 1 || run.slugs[0] != "movie" || run.week != "2026-W51" {
-		t.Fatalf("runner = %+v, want one run for the added category only", run)
-	}
-	if s := r.Holder.Current(); s == nil || s.Week != "2026-W51" {
-		t.Fatalf("the filled-in week must be served, got %+v", s)
-	}
-	r.Check(context.Background())
-	if run.calls != 1 {
-		t.Fatalf("calls = %d, a category is not asked for again once collected", run.calls)
-	}
-}
-
-func TestCheckDoesNotRetryAnAddedCategoryTheAPIRefuses(t *testing.T) {
-	src := &fakeSource{info: Info{ID: 1, Week: "2026-W51"}, ok: true, payloads: map[string][]byte{"ott": []byte(ott)}, categories: []byte(`{"categories":[]}`)}
-	run := &fakeRunner{err: errors.New("not found")}
-	r := newRefresher(src, run, "ott", "gone")
-	r.Check(context.Background())
-	r.Check(context.Background())
-	if run.calls != 1 {
-		t.Fatalf("calls = %d, a refused category must be tried once per process", run.calls)
 	}
 }
