@@ -81,6 +81,8 @@ type Source interface {
 	// Categories is the stored category list of a snapshot, if it has one.
 	Categories(ctx context.Context, snapshotID int64) ([]byte, bool, error)
 	Payloads(ctx context.Context, snapshotID int64) (map[string][]byte, error)
+	// Collected lists the slugs a snapshot already has.
+	Collected(ctx context.Context, snapshotID int64) (map[string]bool, error)
 }
 
 // Runner collects a new snapshot; *collector.Collector implements it.
@@ -102,6 +104,11 @@ type Refresher struct {
 	Now     func() time.Time
 	Every   time.Duration
 	Log     *slog.Logger
+
+	// tried is the categories added to the list after this week's snapshot was
+	// finished that this process has already tried to fill in, so a category the
+	// API refuses is not asked for again at every check.
+	tried map[string]bool
 }
 
 // Reload indexes the newest finished snapshot, if there is one.
@@ -160,6 +167,7 @@ func (r *Refresher) Check(ctx context.Context) {
 	}
 	if ok && info.Week == week {
 		r.backfillCategoryList(ctx, info)
+		r.collectAdded(ctx, week, info)
 		return
 	}
 	slugs := r.Slugs(ctx)
@@ -171,6 +179,42 @@ func (r *Refresher) Check(ctx context.Context) {
 	if _, err := r.Runner.Run(ctx, week, slugs); err != nil {
 		r.Log.Error("collect failed; keeping previous snapshot", "err", err)
 		return
+	}
+	if err := r.Reload(ctx); err != nil {
+		r.Log.Error("reload failed", "err", err)
+	}
+}
+
+// collectAdded fills in a finished week with the categories that were added to
+// the list since it was collected (a new situation), so they do not stay empty
+// until next week. Each one is tried once per process.
+func (r *Refresher) collectAdded(ctx context.Context, week string, info Info) {
+	if r.Runner == nil || r.Slugs == nil {
+		return
+	}
+	have, err := r.Source.Collected(ctx, info.ID)
+	if err != nil {
+		r.Log.Warn("collected list not read", "err", err)
+		return
+	}
+	if r.tried == nil {
+		r.tried = map[string]bool{}
+	}
+	var added []string
+	for _, slug := range r.Slugs(ctx) {
+		if !have[slug] && !r.tried[slug] {
+			added = append(added, slug)
+		}
+	}
+	if len(added) == 0 {
+		return
+	}
+	for _, slug := range added {
+		r.tried[slug] = true
+	}
+	r.Log.Info("collecting the categories added since this week was collected", "week", week, "added", len(added))
+	if _, err := r.Runner.Run(ctx, week, added); err != nil {
+		r.Log.Warn("added categories not fully collected", "err", err)
 	}
 	if err := r.Reload(ctx); err != nil {
 		r.Log.Error("reload failed", "err", err)
