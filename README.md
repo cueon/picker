@@ -27,9 +27,9 @@
 
 ## 화면
 
-휴대폰(폭 390px)에서 본 화면입니다. 왼쪽이 첫 화면, 오른쪽이 자취 시작에서 입주일을 정하자 항목마다 챙길 날짜가 펼쳐진 모습입니다.
+휴대폰(폭 390px)에서 본 화면입니다. 왼쪽이 첫 화면(부산, 체감 5도라 실내인 카페와 스터디카페가 먼저 나온 모습), 오른쪽이 자취 시작에서 입주일을 정하자 항목마다 챙길 날짜가 펼쳐진 모습입니다.
 
-<img src="assets/screenshots/home.jpg" alt="Picker 첫 화면: 날짜를 정해 캘린더에 넣는 안내와 상황 카드" width="240"> <img src="assets/screenshots/situation.jpg" alt="자취 시작에서 입주일을 정한 화면: 날짜별 챙길 것과 AI 1위, 캘린더에 넣기와 구독하기" width="240">
+<img src="assets/screenshots/home.jpg" alt="Picker 첫 화면: 동네를 고르면 지금 날씨를 보고 AI가 많이 꼽은 장소를 실내와 야외 순서로 보여 준다" width="240"> <img src="assets/screenshots/situation.jpg" alt="자취 시작에서 입주일을 정한 화면: 날짜별 챙길 것과 AI 1위, 캘린더에 넣기와 구독하기" width="240">
 
 ### 화면 설계
 
