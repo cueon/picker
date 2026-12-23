@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"picker/domain/place"
 	"picker/domain/ranking"
 )
 
@@ -190,4 +191,117 @@ func limitError(resp *http.Response, body []byte) error {
 		wait = time.Duration(seconds) * time.Second
 	}
 	return &ranking.LimitError{Quota: parsed.Code == "QUOTA_EXCEEDED", RetryAfter: wait}
+}
+
+// PlaceBoard reads the result of a regional question ("places-cafes--seoul-seocho")
+// and keeps the `top` places. It counts one question toward the key's quota.
+func (c *Client) PlaceBoard(ctx context.Context, slug string, top int) (place.Board, error) {
+	u := fmt.Sprintf("%s/api/v2/questions/results?slugs=%s&language=ko", c.BaseURL, url.QueryEscape(slug))
+	body, err := c.get(ctx, u)
+	if err != nil {
+		return place.Board{}, err
+	}
+	return ParsePlace(body, top)
+}
+
+// ParsePlace reads the questions/results response of one regional question.
+func ParsePlace(body []byte, top int) (place.Board, error) {
+	var resp struct {
+		Results []struct {
+			Question struct {
+				Slug string `json:"slug"`
+				Text string `json:"text"`
+			} `json:"question"`
+			WeekStart string `json:"week_start"`
+			Cells4w   struct {
+				From  string `json:"from_week"`
+				To    string `json:"to_week"`
+				Cells []struct {
+					EntityID string   `json:"entity_id"`
+					ModelID  string   `json:"model_id"`
+					Trials   int      `json:"trials"`
+					Mentions int      `json:"mentions"`
+					MeanRank *float64 `json:"mean_rank"`
+				} `json:"cells"`
+			} `json:"cells_4w"`
+			Entities []struct {
+				ID   string `json:"id"`
+				Name string `json:"name"`
+			} `json:"entities"`
+			Responses []struct {
+				ModelID  string `json:"model_id"`
+				Status   string `json:"status"`
+				Entities []struct {
+					ID   string `json:"id"`
+					Role string `json:"role"`
+				} `json:"entities"`
+			} `json:"responses"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal(body, &resp); err != nil {
+		return place.Board{}, fmt.Errorf("genrank: parse question result: %w", err)
+	}
+	if len(resp.Results) == 0 {
+		return place.Board{}, fmt.Errorf("genrank: no result for the question")
+	}
+	r := resp.Results[0]
+	in := place.Input{Slug: r.Question.Slug, Question: r.Question.Text, Week: r.WeekStart, From: r.Cells4w.From, To: r.Cells4w.To}
+	for _, e := range r.Entities {
+		in.Entities = append(in.Entities, place.Entity{ID: e.ID, Name: strings.TrimSpace(e.Name)})
+	}
+	for _, x := range r.Responses {
+		if x.Status != "ok" {
+			continue
+		}
+		resp := place.Response{Model: x.ModelID}
+		for _, e := range x.Entities {
+			if e.Role == "answer" {
+				resp.Named = append(resp.Named, e.ID)
+			}
+		}
+		in.Responses = append(in.Responses, resp)
+	}
+	for _, c := range r.Cells4w.Cells {
+		cell := place.Cell{EntityID: c.EntityID, Model: c.ModelID, Trials: c.Trials, Mentions: c.Mentions}
+		if c.MeanRank != nil {
+			cell.MeanRank = *c.MeanRank
+		}
+		in.Cells = append(in.Cells, cell)
+	}
+	return place.Summarize(in, top), nil
+}
+
+// PublishedPlaces lists, for each region, the kinds of place whose regional
+// question the public site shows. One call.
+func (c *Client) PublishedPlaces(ctx context.Context) (map[string][]string, error) {
+	body, err := c.get(ctx, c.BaseURL+"/api/v2/regions?language=ko")
+	if err != nil {
+		return nil, err
+	}
+	return ParsePublished(body)
+}
+
+// ParsePublished reads the regions response into region slug to published leaf keys.
+func ParsePublished(body []byte) (map[string][]string, error) {
+	var resp struct {
+		Regions []struct {
+			Slug   string `json:"slug"`
+			Leaves []struct {
+				Key       string `json:"key"`
+				Published bool   `json:"published"`
+			} `json:"leaves"`
+		} `json:"regions"`
+	}
+	if err := json.Unmarshal(body, &resp); err != nil {
+		return nil, fmt.Errorf("genrank: parse regions: %w", err)
+	}
+	out := map[string][]string{}
+	for _, r := range resp.Regions {
+		for _, l := range r.Leaves {
+			if l.Published {
+				out[r.Slug] = append(out[r.Slug], l.Key)
+			}
+		}
+	}
+	return out, nil
 }

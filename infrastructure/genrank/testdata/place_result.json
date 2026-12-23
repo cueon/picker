@@ -1,0 +1,329 @@
+{
+ "results": [
+  {
+   "question": {
+    "id": "659b76d7-c8a7-409f-bf30-4f7b1e1f1fd5",
+    "slug": "places-cafes--seoul-seocho",
+    "text": "서초 카페 추천해 줘",
+    "status": "active",
+    "replaced_by": null,
+    "region_id": "e6521077-541d-4c05-985e-d0b6d1344fde",
+    "intent": "best",
+    "topic": null,
+    "categories": [
+     "places-cafes"
+    ]
+   },
+   "week_start": "2026-12-20",
+   "cells_4w": {
+    "from_week": "2026-11-29",
+    "to_week": "2026-12-20",
+    "cells": [
+     {
+      "entity_id": "2bdc4bdf-1a40-4e27-987d-1fc0aa5cee2f",
+      "model_id": "anthropic/claude-haiku-5.5",
+      "trials": 4,
+      "mentions": 3,
+      "mean_rank": 1,
+      "cited": null
+     },
+     {
+      "entity_id": "a690ecfd-ae82-4d4a-8eef-87dcb8041412",
+      "model_id": "anthropic/claude-haiku-5.5",
+      "trials": 4,
+      "mentions": 3,
+      "mean_rank": 7.67,
+      "cited": null
+     },
+     {
+      "entity_id": "c3937f6d-5cef-4142-b471-ed4927448ce5",
+      "model_id": "anthropic/claude-haiku-5.5",
+      "trials": 4,
+      "mentions": 0,
+      "mean_rank": null,
+      "cited": null
+     },
+     {
+      "entity_id": "2bdc4bdf-1a40-4e27-987d-1fc0aa5cee2f",
+      "model_id": "google/gemini-3.5-flash-lite",
+      "trials": 4,
+      "mentions": 4,
+      "mean_rank": 1,
+      "cited": null
+     },
+     {
+      "entity_id": "a690ecfd-ae82-4d4a-8eef-87dcb8041412",
+      "model_id": "google/gemini-3.5-flash-lite",
+      "trials": 4,
+      "mentions": 0,
+      "mean_rank": null,
+      "cited": null
+     },
+     {
+      "entity_id": "c3937f6d-5cef-4142-b471-ed4927448ce5",
+      "model_id": "google/gemini-3.5-flash-lite",
+      "trials": 4,
+      "mentions": 4,
+      "mean_rank": 3.5,
+      "cited": null
+     },
+     {
+      "entity_id": "2bdc4bdf-1a40-4e27-987d-1fc0aa5cee2f",
+      "model_id": "openai/gpt-6-luna",
+      "trials": 4,
+      "mentions": 3,
+      "mean_rank": 1,
+      "cited": null
+     },
+     {
+      "entity_id": "a690ecfd-ae82-4d4a-8eef-87dcb8041412",
+      "model_id": "openai/gpt-6-luna",
+      "trials": 4,
+      "mentions": 0,
+      "mean_rank": null,
+      "cited": null
+     },
+     {
+      "entity_id": "c3937f6d-5cef-4142-b471-ed4927448ce5",
+      "model_id": "openai/gpt-6-luna",
+      "trials": 4,
+      "mentions": 0,
+      "mean_rank": null,
+      "cited": null
+     },
+     {
+      "entity_id": "2bdc4bdf-1a40-4e27-987d-1fc0aa5cee2f",
+      "model_id": "serpapi/bing-copilot",
+      "trials": 1,
+      "mentions": 0,
+      "mean_rank": null,
+      "cited": null
+     },
+     {
+      "entity_id": "a690ecfd-ae82-4d4a-8eef-87dcb8041412",
+      "model_id": "serpapi/bing-copilot",
+      "trials": 1,
+      "mentions": 0,
+      "mean_rank": null,
+      "cited": null
+     },
+     {
+      "entity_id": "c3937f6d-5cef-4142-b471-ed4927448ce5",
+      "model_id": "serpapi/bing-copilot",
+      "trials": 1,
+      "mentions": 1,
+      "mean_rank": 6,
+      "cited": null
+     },
+     {
+      "entity_id": "2bdc4bdf-1a40-4e27-987d-1fc0aa5cee2f",
+      "model_id": "serpapi/google-ai-mode",
+      "trials": 1,
+      "mentions": 1,
+      "mean_rank": 2,
+      "cited": null
+     },
+     {
+      "entity_id": "a690ecfd-ae82-4d4a-8eef-87dcb8041412",
+      "model_id": "serpapi/google-ai-mode",
+      "trials": 1,
+      "mentions": 1,
+      "mean_rank": 1,
+      "cited": null
+     },
+     {
+      "entity_id": "c3937f6d-5cef-4142-b471-ed4927448ce5",
+      "model_id": "serpapi/google-ai-mode",
+      "trials": 1,
+      "mentions": 0,
+      "mean_rank": null,
+      "cited": null
+     },
+     {
+      "entity_id": "2bdc4bdf-1a40-4e27-987d-1fc0aa5cee2f",
+      "model_id": "serpapi/google-ai-overview",
+      "trials": 4,
+      "mentions": 2,
+      "mean_rank": 4.5,
+      "cited": null
+     },
+     {
+      "entity_id": "a690ecfd-ae82-4d4a-8eef-87dcb8041412",
+      "model_id": "serpapi/google-ai-overview",
+      "trials": 4,
+      "mentions": 4,
+      "mean_rank": 2,
+      "cited": null
+     },
+     {
+      "entity_id": "c3937f6d-5cef-4142-b471-ed4927448ce5",
+      "model_id": "serpapi/google-ai-overview",
+      "trials": 4,
+      "mentions": 0,
+      "mean_rank": null,
+      "cited": null
+     },
+     {
+      "entity_id": "2bdc4bdf-1a40-4e27-987d-1fc0aa5cee2f",
+      "model_id": "serpapi/naver-ai-mode",
+      "trials": 4,
+      "mentions": 1,
+      "mean_rank": 8,
+      "cited": null
+     },
+     {
+      "entity_id": "a690ecfd-ae82-4d4a-8eef-87dcb8041412",
+      "model_id": "serpapi/naver-ai-mode",
+      "trials": 4,
+      "mentions": 4,
+      "mean_rank": 2.75,
+      "cited": null
+     },
+     {
+      "entity_id": "c3937f6d-5cef-4142-b471-ed4927448ce5",
+      "model_id": "serpapi/naver-ai-mode",
+      "trials": 4,
+      "mentions": 0,
+      "mean_rank": null,
+      "cited": null
+     },
+     {
+      "entity_id": "2bdc4bdf-1a40-4e27-987d-1fc0aa5cee2f",
+      "model_id": "serpapi/naver-ai-overview",
+      "trials": 4,
+      "mentions": 2,
+      "mean_rank": 1.5,
+      "cited": null
+     },
+     {
+      "entity_id": "a690ecfd-ae82-4d4a-8eef-87dcb8041412",
+      "model_id": "serpapi/naver-ai-overview",
+      "trials": 4,
+      "mentions": 0,
+      "mean_rank": null,
+      "cited": null
+     },
+     {
+      "entity_id": "c3937f6d-5cef-4142-b471-ed4927448ce5",
+      "model_id": "serpapi/naver-ai-overview",
+      "trials": 4,
+      "mentions": 0,
+      "mean_rank": null,
+      "cited": null
+     }
+    ]
+   },
+   "entities": [
+    {
+     "id": "2bdc4bdf-1a40-4e27-987d-1fc0aa5cee2f",
+     "slug": "이로-eero-seoul-seocho",
+     "name": "이로 (EERO)"
+    },
+    {
+     "id": "a690ecfd-ae82-4d4a-8eef-87dcb8041412",
+     "slug": "리플렉트커피-로스팅-랩-seoul-seocho",
+     "name": "리플렉트커피 로스팅 랩"
+    },
+    {
+     "id": "c3937f6d-5cef-4142-b471-ed4927448ce5",
+     "slug": "태양커피-seoul-seocho",
+     "name": "태양커피"
+    }
+   ],
+   "responses": [
+    {
+     "model_id": "anthropic/claude-haiku-5.5",
+     "status": "ok",
+     "entities": [
+      {
+       "id": "2bdc4bdf-1a40-4e27-987d-1fc0aa5cee2f",
+       "slug": "이로-eero-seoul-seocho",
+       "name": "이로 (EERO)",
+       "rank": 1,
+       "role": "answer"
+      },
+      {
+       "id": "a690ecfd-ae82-4d4a-8eef-87dcb8041412",
+       "slug": "리플렉트커피-로스팅-랩-seoul-seocho",
+       "name": "리플렉트커피 로스팅 랩",
+       "rank": 10,
+       "role": "answer"
+      }
+     ]
+    },
+    {
+     "model_id": "google/gemini-3.5-flash-lite",
+     "status": "ok",
+     "entities": [
+      {
+       "id": "2bdc4bdf-1a40-4e27-987d-1fc0aa5cee2f",
+       "slug": "이로-eero-seoul-seocho",
+       "name": "이로 (EERO)",
+       "rank": 1,
+       "role": "answer"
+      },
+      {
+       "id": "c3937f6d-5cef-4142-b471-ed4927448ce5",
+       "slug": "태양커피-seoul-seocho",
+       "name": "태양커피",
+       "rank": 4,
+       "role": "answer"
+      }
+     ]
+    },
+    {
+     "model_id": "openai/gpt-6-luna",
+     "status": "ok",
+     "entities": [
+      {
+       "id": "2bdc4bdf-1a40-4e27-987d-1fc0aa5cee2f",
+       "slug": "이로-eero-seoul-seocho",
+       "name": "이로 (EERO)",
+       "rank": 1,
+       "role": "answer"
+      }
+     ]
+    },
+    {
+     "model_id": "serpapi/google-ai-overview",
+     "status": "ok",
+     "entities": [
+      {
+       "id": "a690ecfd-ae82-4d4a-8eef-87dcb8041412",
+       "slug": "리플렉트커피-로스팅-랩-seoul-seocho",
+       "name": "리플렉트커피 로스팅 랩",
+       "rank": 1,
+       "role": "answer"
+      }
+     ]
+    },
+    {
+     "model_id": "serpapi/naver-ai-mode",
+     "status": "ok",
+     "entities": [
+      {
+       "id": "a690ecfd-ae82-4d4a-8eef-87dcb8041412",
+       "slug": "리플렉트커피-로스팅-랩-seoul-seocho",
+       "name": "리플렉트커피 로스팅 랩",
+       "rank": 7,
+       "role": "answer"
+      }
+     ]
+    },
+    {
+     "model_id": "serpapi/naver-ai-overview",
+     "status": "ok",
+     "entities": [
+      {
+       "id": "2bdc4bdf-1a40-4e27-987d-1fc0aa5cee2f",
+       "slug": "이로-eero-seoul-seocho",
+       "name": "이로 (EERO)",
+       "rank": 1,
+       "role": "answer"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

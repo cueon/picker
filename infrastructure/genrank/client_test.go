@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 	"time"
 
@@ -155,5 +156,38 @@ func TestQuestionsAsksForTheCategoryAndKeepsTheText(t *testing.T) {
 func TestParseQuestionsRejectsBrokenJSON(t *testing.T) {
 	if _, err := ParseQuestions([]byte("{")); err == nil {
 		t.Fatal("broken JSON must be an error")
+	}
+}
+
+func TestParsePlaceKeepsTheVenuesTheAIServicesNamed(t *testing.T) {
+	body, err := os.ReadFile("testdata/place_result.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := ParsePlace(body, 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.Slug != "places-cafes--seoul-seocho" || b.Question != "서초 카페 추천해 줘" || b.Week != "2026-12-20" || b.Asked != 6 {
+		t.Fatalf("board = %+v", b)
+	}
+	if len(b.Venues) == 0 || b.Venues[0].Name != "이로 (EERO)" || b.Venues[0].Now < 3 || b.Venues[0].Mentions == 0 {
+		t.Fatalf("venues = %+v", b.Venues)
+	}
+}
+
+func TestParsePlaceRefusesAnEmptyResult(t *testing.T) {
+	if _, err := ParsePlace([]byte(`{"results":[]}`), 5); err == nil {
+		t.Fatal("want an error when the question has no result")
+	}
+}
+
+func TestParsePublishedKeepsOnlyTheKindsTheSiteShows(t *testing.T) {
+	got, err := ParsePublished([]byte(`{"regions":[{"slug":"busan","leaves":[{"key":"places-cafes","published":true},{"key":"places-dining","published":false}]},{"slug":"seoul","leaves":[]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got["busan"]) != 1 || got["busan"][0] != "places-cafes" || len(got["seoul"]) != 0 {
+		t.Fatalf("got = %v", got)
 	}
 }
