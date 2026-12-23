@@ -15,10 +15,12 @@ import (
 	"time"
 
 	"picker/api"
+	"picker/application/abroadsync"
 	"picker/application/collector"
 	"picker/application/lookup"
 	"picker/application/questionsync"
 	"picker/application/snapshot"
+	"picker/domain/abroad"
 	"picker/domain/situation"
 	"picker/infrastructure/catalog"
 	"picker/infrastructure/genrank"
@@ -101,6 +103,12 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
+	originTable, err := catalog.LoadOrigins(cfg.DataDir + "/origins.yml")
+	if err != nil {
+		return err
+	}
+	origins := abroad.NewOrigins(originTable)
+
 	holder := &snapshot.Holder{}
 	refresher := &snapshot.Refresher{
 		Source: st, Aliases: aliases, Terms: terms, Holder: holder,
@@ -122,9 +130,17 @@ func run(log *slog.Logger) error {
 		Gap: cfg.QuestionGap, MaxAge: 30 * 24 * time.Hour, MaxPerRun: 250,
 	}
 	search.Questions = questions
+	// What the AI services answer in Japanese for the same categories, for the comparison page.
+	japan := &abroadsync.Syncer{
+		Store: st, Language: "ja", Log: log, Gap: cfg.QuestionGap, MaxAge: 7 * 24 * time.Hour,
+		Slugs: func() []string { return collector.SituationSlugs(situations, nil) },
+	}
 	if cfg.APIKey == "" {
 		if err := questions.Load(ctx); err != nil {
 			log.Warn("stored questions not loaded", "err", err)
+		}
+		if err := japan.Load(ctx); err != nil {
+			log.Warn("stored Japanese answers not loaded", "err", err)
 		}
 		log.Warn("GENRANK_API_KEY not set: serving stored data only")
 	} else {
@@ -142,6 +158,8 @@ func run(log *slog.Logger) error {
 		go warmSituations(ctx, search, situations, cfg.CheckInterval)
 		questions.Source = client
 		go questions.Run(ctx, cfg.QuestionStartDelay, 6*time.Hour)
+		japan.Source = client
+		go japan.Run(ctx, cfg.QuestionStartDelay/2, 6*time.Hour)
 	}
 
 	webFS, err := fs.Sub(web.Out, "out")
@@ -151,7 +169,7 @@ func run(log *slog.Logger) error {
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: (&api.Handler{
-			State: holder, Situations: situations, Lookup: search,
+			State: holder, Situations: situations, Lookup: search, Abroad: japan, Origins: origins,
 			Limit: api.NewLimiter(cfg.SearchPerMinute, time.Now), Web: webFS,
 		}).Routes(),
 		ReadHeaderTimeout: 5 * time.Second,

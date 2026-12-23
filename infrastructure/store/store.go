@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
+	"picker/application/abroadsync"
 	"picker/application/questionsync"
 	"picker/application/snapshot"
 )
@@ -173,6 +174,35 @@ func (s *Store) AllQuestions(ctx context.Context) (map[string]questionsync.Store
 			return nil, fmt.Errorf("store: questions of %s: %w", category, err)
 		}
 		out[category] = questionsync.Stored{Questions: qs, FetchedAt: at}
+	}
+	return out, rows.Err()
+}
+
+// SaveAbroad keeps a category's answer in another language, replacing an older one.
+func (s *Store) SaveAbroad(ctx context.Context, language, slug string, payload []byte) error {
+	_, err := s.pool.Exec(ctx, `
+		INSERT INTO abroad_rank (language, slug, payload) VALUES ($1, $2, $3)
+		ON CONFLICT (language, slug) DO UPDATE SET payload = EXCLUDED.payload, fetched_at = now()`,
+		language, slug, payload)
+	return err
+}
+
+// AllAbroad returns every stored answer in a language, by category.
+func (s *Store) AllAbroad(ctx context.Context, language string) (map[string]abroadsync.Stored, error) {
+	rows, err := s.pool.Query(ctx, `SELECT slug, payload, fetched_at FROM abroad_rank WHERE language = $1`, language)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]abroadsync.Stored{}
+	for rows.Next() {
+		var slug string
+		var payload []byte
+		var at time.Time
+		if err := rows.Scan(&slug, &payload, &at); err != nil {
+			return nil, err
+		}
+		out[slug] = abroadsync.Stored{Payload: payload, FetchedAt: at}
 	}
 	return out, rows.Err()
 }

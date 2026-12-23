@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"picker/domain/abroad"
 	"picker/domain/directory"
 	"picker/domain/match"
 	"picker/domain/ranking"
@@ -193,5 +194,35 @@ func TestShippedSituationsAllHaveALeadAndAnAnchor(t *testing.T) {
 				t.Errorf("%s: %s has no lead", s.ID, it.Label)
 			}
 		}
+	}
+}
+
+func TestShippedOriginsTagRealNamesFromBothMarkets(t *testing.T) {
+	table, err := LoadOrigins("../../data/origins.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := abroad.NewOrigins(table)
+	for name, want := range map[string]abroad.Country{
+		"LG전자": abroad.Korea, "LG 스타일러": abroad.Korea, "삼성전자 20,000mAh 45W PD 배터리": abroad.Korea,
+		"한샘": abroad.Korea, "코웨이 아이콘 정수기 3": abroad.Korea, "미닉스 더 플렌더 PRO": abroad.Korea,
+		"パナソニック F-YEX120B": abroad.Japan, "象印": abroad.Japan, "西川": abroad.Japan, "昭和西川": abroad.Japan,
+		"ほぼ日手帳 オリジナル": abroad.Japan, "パイロット「カクノ」": abroad.Japan, "モンベル": abroad.Japan,
+		"Logicool G Pro X Superlight 2": abroad.Foreign, // contains "lg" but its own word is longer
+		"Logitech MX Keys S":            abroad.Foreign,
+		"Dyson":                         abroad.Foreign, "이케아": abroad.Foreign, "템퍼": abroad.Foreign,
+		"Anker Eufy Robot Vacuum Omni E25": abroad.Foreign, "로보락 S10 MaxV Ultra": abroad.Foreign,
+		"コールマン": abroad.Foreign, "Coleman ファイアーディスク": abroad.Foreign,
+		"グラファイト グリル＆トースター（AGT-G13B / 4枚焼き）": abroad.Unknown, // not in the table, so not counted
+	} {
+		if got := o.Of(name); got != want {
+			t.Errorf("Of(%q) = %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestLoadOriginsRejectsAnUnknownCountryCode(t *testing.T) {
+	if _, err := LoadOrigins(write(t, "XX: [a]\n")); err == nil {
+		t.Fatal("want an error")
 	}
 }

@@ -41,6 +41,19 @@ func (c *Client) Rankings(ctx context.Context, slug string) (ranking.Category, [
 	return parsed, body, err
 }
 
+// RankingsIn returns the first `limit` places of a category as the AI services
+// answer in another language ("ja"). The weeks and the method can differ from
+// the Korean ones, which is why the page that shows it says so. One call.
+func (c *Client) RankingsIn(ctx context.Context, slug, language string, limit int) (ranking.Category, []byte, error) {
+	u := fmt.Sprintf("%s/api/v2/categories/%s/rankings?language=%s&limit=%d", c.BaseURL, url.PathEscape(slug), url.QueryEscape(language), limit)
+	body, err := c.get(ctx, u)
+	if err != nil {
+		return ranking.Category{}, nil, err
+	}
+	parsed, err := Parse(body)
+	return parsed, body, err
+}
+
 func Parse(body []byte) (ranking.Category, error) {
 	var out ranking.Category
 	if err := json.Unmarshal(body, &out); err != nil {

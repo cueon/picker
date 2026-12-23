@@ -11,6 +11,7 @@ import (
 
 	"picker/application/lookup"
 	"picker/application/snapshot"
+	"picker/domain/abroad"
 	"picker/domain/ranking"
 	"picker/domain/receipt"
 	"picker/domain/situation"
@@ -45,6 +46,8 @@ type Handler struct {
 	Limit      *Limiter         // applied to the routes that can cost a source call; nil means none
 	Web        fs.FS            // static export of the web UI; may be nil in tests
 	Now        func() time.Time // the clock the daily quiz follows; time.Now when nil
+	Abroad     Abroad           // the answers in Japanese; nil leaves the comparison out
+	Origins    *abroad.Origins  // which country a brand is from
 }
 
 func (h *Handler) Routes() http.Handler {
@@ -59,6 +62,7 @@ func (h *Handler) Routes() http.Handler {
 		mux.HandleFunc("GET /api/categories/{key}", h.Limit.limited(h.category))
 		mux.HandleFunc("GET /api/topics", h.Limit.limited(h.topic))
 	}
+	mux.HandleFunc("GET /api/abroad", h.abroad)
 	mux.HandleFunc("GET /api/quiz", h.quizToday)
 	mux.HandleFunc("GET /api/quiz/answer", h.quizAnswer)
 	mux.HandleFunc("GET /api/brands/{id}", h.brand)

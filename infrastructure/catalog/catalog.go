@@ -77,6 +77,26 @@ func LoadTerms(path string) (map[string][]string, error) {
 	return terms, nil
 }
 
+// LoadOrigins reads data/origins.yml: brand words by country code (KR, JP, ETC).
+func LoadOrigins(path string) (map[string][]string, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var table map[string][]string
+	if err := yaml.Unmarshal(raw, &table); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	for code := range table {
+		switch code {
+		case "KR", "JP", "ETC":
+		default:
+			return nil, fmt.Errorf("%s: unknown country code %q (use KR, JP or ETC)", path, code)
+		}
+	}
+	return table, nil
+}
+
 // LoadSlugs reads one category slug per line; blank lines and # comments are ignored.
 func LoadSlugs(path string) ([]string, error) {
 	raw, err := os.ReadFile(path)
