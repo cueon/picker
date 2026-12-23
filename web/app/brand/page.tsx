@@ -7,10 +7,11 @@ import { Footer } from "@/components/Footer";
 import { ErrorBox, Loading } from "@/components/StateViews";
 import { TrendMark } from "@/components/TrendMark";
 import { getBrand } from "@/lib/api";
+import { pathSegment } from "@/lib/route";
 import { useLoad } from "@/lib/useLoad";
 
 function BrandView() {
-  const id = useSearchParams().get("id") ?? "";
+  const id = useSearchParams().get("id") || pathSegment("brand");
   const { data, error, retryable, retry } = useLoad(() => getBrand(id), id);
 
   if (!id) return <ErrorBox message="브랜드를 찾지 못했어요." />;

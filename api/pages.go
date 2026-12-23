@@ -42,11 +42,13 @@ func (h *Handler) pageFor(r *http.Request) (pageData, bool) {
 		return h.quizPage(), true
 	case p == "/abroad/":
 		return h.abroadSite(), true
+	case strings.HasPrefix(p, "/brand/") && strings.Count(p, "/") == 3 && strings.HasSuffix(p, "/"):
+		return h.brandPage(strings.Trim(strings.TrimPrefix(p, "/brand/"), "/"))
 	case strings.HasPrefix(p, "/situation/") && strings.Count(p, "/") == 3 && strings.HasSuffix(p, "/"):
 		return h.situationPage(r, strings.Trim(strings.TrimPrefix(p, "/situation/"), "/"))
 	case strings.HasPrefix(p, "/category/") && strings.Count(p, "/") == 3 && strings.HasSuffix(p, "/"):
 		return h.categoryPage(r, strings.Trim(strings.TrimPrefix(p, "/category/"), "/"))
-	case (strings.HasPrefix(p, "/situation/") || strings.HasPrefix(p, "/category/")) && strings.Count(p, "/") == 2 && !strings.HasSuffix(p, "/"):
+	case (strings.HasPrefix(p, "/situation/") || strings.HasPrefix(p, "/category/") || strings.HasPrefix(p, "/brand/")) && strings.Count(p, "/") == 2 && !strings.HasSuffix(p, "/"):
 		return pageData{redirect: p + "/" + queryOf(r)}, true
 	}
 	return pageData{}, false
@@ -198,7 +200,7 @@ func (h *Handler) situationPage(r *http.Request, id string) (pageData, bool) {
 					q := url.Values{"query": {p.Name + " " + sit.Items[i].Label}}
 					links = ` (<a href="https://search.shopping.naver.com/search/all?` + html.EscapeString(q.Encode()) + `">사러 가기</a>)`
 				}
-				fmt.Fprintf(&b, "<li>%d위 %s%s</li>", p.Rank, html.EscapeString(p.Name), links)
+				fmt.Fprintf(&b, "<li>%d위 %s%s</li>", p.Rank, brandLink(p.BrandID, p.Name), links)
 			}
 			b.WriteString(`</ol>`)
 			if i < len(sit.Items) {
@@ -226,7 +228,7 @@ func (h *Handler) categoryPage(r *http.Request, key string) (pageData, bool) {
 	var top []string
 	if pg.Complete {
 		for _, p := range pg.Picks {
-			fmt.Fprintf(&b, "<li>%d위 %s</li>", p.Rank, html.EscapeString(p.Name))
+			fmt.Fprintf(&b, "<li>%d위 %s</li>", p.Rank, brandLink(p.BrandID, p.Name))
 			if len(top) < 3 {
 				top = append(top, fmt.Sprintf("%d위 %s", p.Rank, p.Name))
 			}
@@ -340,3 +342,48 @@ func (h *Handler) robots(w http.ResponseWriter, r *http.Request) {
 
 // fsReadShell reads the home page shell, where the site's own address is found.
 func fsReadShell(h *Handler) ([]byte, error) { return fs.ReadFile(h.Web, "index.html") }
+
+// brandLink is a brand's name linked to the page of its own.
+func brandLink(id, name string) string {
+	if id == "" {
+		return html.EscapeString(name)
+	}
+	return `<a href="/brand/` + url.PathEscape(id) + `/">` + html.EscapeString(name) + `</a>`
+}
+
+// brandPage is the card of one brand ("로보락"): in how many categories the AI
+// services rank it and where, with a link to each category on GenRank.com.
+func (h *Handler) brandPage(id string) (pageData, bool) {
+	st := h.State.Current()
+	if st == nil {
+		return pageData{}, false
+	}
+	b, ok := st.Index.Brand(id)
+	if !ok {
+		return pageData{}, false
+	}
+	card, ok := st.Index.Card(id)
+	if !ok {
+		return pageData{}, false
+	}
+	var sb strings.Builder
+	sb.WriteString(`<h1>` + html.EscapeString(b.Name) + `: AI 추천 순위</h1>`)
+	fmt.Fprintf(&sb, "<p>AI 서비스가 %d개 카테고리에서 추천했고 그중 1위는 %d곳, 평균 %.1f위입니다. 기준 %s.</p><ul>",
+		card.Summary.Categories, card.Summary.FirstPlace, card.Summary.AvgRank, html.EscapeString(st.Week))
+	var top []string
+	for _, a := range card.Appearances {
+		sb.WriteString(`<li>` + html.EscapeString(a.CategoryName) + ` ` + fmt.Sprint(a.Rank) + `위 (<a href="` + genRankPage(a.Category) + `">GenRank.com</a>)</li>`)
+		if len(top) < 3 {
+			top = append(top, fmt.Sprintf("%s %d위", a.CategoryName, a.Rank))
+		}
+	}
+	sb.WriteString(`</ul><p>` + sourceLine(st) + `</p>`)
+	desc := fmt.Sprintf("%s: AI가 추천한 카테고리 %d곳, 1위 %d곳. %s. 데이터 출처: GenRank.com", b.Name, card.Summary.Categories, card.Summary.FirstPlace, strings.Join(top, ", "))
+	return pageData{
+		shell: "/brand/index.html",
+		title: b.Name + ": AI가 추천한 카테고리와 순위 | Picker",
+		desc:  clip(desc, 150),
+		path:  "/brand/" + url.PathEscape(id) + "/",
+		body:  sb.String(),
+	}, true
+}

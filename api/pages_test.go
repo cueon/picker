@@ -23,6 +23,7 @@ func pagesServer() http.Handler {
 		"situation/index.html": {Data: []byte(shellHTML)},
 		"category/index.html":  {Data: []byte(shellHTML)},
 		"quiz/index.html":      {Data: []byte(shellHTML)},
+		"brand/index.html":     {Data: []byte(shellHTML)},
 	}
 	f := &fakeLookup{asked: map[string][]string{"movie": {"요즘 볼 만한 영화 앱 추천해 줘"}}}
 	return (&Handler{State: fixedState{testState()}, Lookup: f, Web: web, Situations: []situation.Situation{{
@@ -48,7 +49,7 @@ func TestASituationHasItsOwnAddressTitleAndText(t *testing.T) {
 		t.Fatalf("status = %d", rec.Code)
 	}
 	for _, want := range []string{
-		"<title>자취 시작 준비물", `og:title" content="자취 시작 준비물`, "<h1>자취 시작 준비물</h1>", "1위 넷플릭스", `AI에게 이렇게 물었어요: "요즘 볼 만한 영화 앱 추천해 줘"`,
+		"<title>자취 시작 준비물", `og:title" content="자취 시작 준비물`, "<h1>자취 시작 준비물</h1>", "1위 <a href=\"/brand/", ">넷플릭스</a>", `AI에게 이렇게 물었어요: "요즘 볼 만한 영화 앱 추천해 줘"`,
 		`https://www.genrank.com/en-us/c/movie`, `rel="canonical" href="https://example.test/situation/move/"`,
 	} {
 		if !strings.Contains(body, want) {
@@ -125,5 +126,31 @@ func TestAbroadPageCarriesItsOwnFirstHTML(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("first HTML is missing %q", want)
 		}
+	}
+}
+
+func TestBrandHasAnAddressOfItsOwnAndSituationsLinkToIt(t *testing.T) {
+	h := pagesServer()
+	home := get(t, h, "/situation/move/").Body.String()
+	var path string
+	if i := strings.Index(home, `href="/brand/`); i >= 0 {
+		rest := home[i+len(`href="`):]
+		path = rest[:strings.Index(rest, `"`)]
+	}
+	if path == "" {
+		t.Fatalf("the situation page does not link to a brand page:\n%s", home)
+	}
+	rec := get(t, h, path)
+	body := rec.Body.String()
+	for _, want := range []string{"<title>", ": AI가 추천한 카테고리와 순위 | Picker", "GenRank.com", "출처"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("brand page is missing %q:\n%s", want, body)
+		}
+	}
+	if rec := get(t, h, "/brand/없는브랜드/"); rec.Code != 404 {
+		t.Errorf("unknown brand = %d, want 404", rec.Code)
+	}
+	if rec := get(t, h, "/brand/x"); rec.Code != 301 {
+		t.Errorf("slash-less = %d, want 301", rec.Code)
 	}
 }
