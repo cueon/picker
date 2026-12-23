@@ -7,7 +7,8 @@ import { Footer } from "@/components/Footer";
 import { SearchBox } from "@/components/SearchBox";
 import { StartPlan } from "@/components/StartPlan";
 import { ErrorBox, Loading } from "@/components/StateViews";
-import { type Status, getSituations, getStatus } from "@/lib/api";
+import { type Abroad, type Status, getAbroad, getSituations, getStatus } from "@/lib/api";
+import { homeText } from "@/lib/abroad";
 import { loadBought } from "@/lib/bought";
 import { useLoad } from "@/lib/useLoad";
 
@@ -16,6 +17,9 @@ export default function Home() {
   const list = useLoad(getSituations, "situations");
   // 상태는 안내 문구에만 쓰므로, 못 받아도 화면을 막지 않는다.
   const status = useLoad<Status>(() => getStatus().catch(() => ({ ready: true })), "status").data;
+
+  // 발견은 못 받아도 화면을 막지 않는다.
+  const abroad = useLoad<Abroad | null>(() => getAbroad().catch(() => null), "abroad-home").data;
 
   const situations = list.data?.situations ?? [];
 
@@ -41,6 +45,16 @@ export default function Home() {
         <HeroArt className="hero-art" />
       </div>
       <p className="lead">날짜를 정하면 살 것을 언제까지 챙길지 펼쳐서 캘린더에 넣어 드려요. 일정마다 그 주 AI 1위가 적혀요.</p>
+
+      {abroad?.ready && (
+        <a className="finding-card" href="/abroad/">
+          <span className="finding-label">GenRank.com 데이터로 찾은 것</span>
+          <strong>AI는 묻는 언어의 나라 브랜드를 많이 꼽아요</strong>
+          <span>{homeText("한국어", "한국", abroad.summary.kr)}</span>
+          <span>{homeText("일본어", "일본", abroad.summary.jp)}</span>
+          <span className="count">같은 물건을 두 나라 말로 물은 AI의 1위를 나란히 보기</span>
+        </a>
+      )}
 
       {list.data && <StartPlan situations={situations} />}
 

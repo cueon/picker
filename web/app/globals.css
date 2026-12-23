@@ -386,3 +386,9 @@ main:has(input) ~ .prerender, main:has(.paper) ~ .prerender, main:has(.cards) ~ 
 .abroad-picks li { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; font-size: .92rem; }
 .abroad-picks li.home .abroad-name { font-weight: 800; }
 .abroad-origin { padding: 1px 7px; border-radius: 999px; font-size: .72rem; font-weight: 700; background: var(--tint); color: var(--accent-strong); white-space: nowrap; }
+
+/* 첫 화면에서 데이터로 찾은 사실을 먼저 보여 주는 카드 */
+.finding-card { display: grid; gap: 4px; margin: 14px 0; padding: 14px 16px; border-radius: var(--radius); border: 1px solid var(--accent); background: var(--tint); color: inherit; text-decoration: none; }
+.finding-label { font-size: .78rem; font-weight: 700; color: var(--accent-strong); }
+.finding-card strong { font-size: 1.1rem; letter-spacing: -.01em; }
+.finding-card span:not(.finding-label) { font-size: .92rem; }

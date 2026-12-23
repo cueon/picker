@@ -62,6 +62,11 @@ func (h *Handler) homePage() pageData {
 	var b strings.Builder
 	b.WriteString(`<h1>` + html.EscapeString(homeTitle) + `</h1>`)
 	b.WriteString(`<p>이사, 입학, 캠핑처럼 살 게 많을 때 항목마다 AI가 가장 많이 추천한 브랜드를 영수증 모양 체크리스트로 보여 드려요.</p>`)
+	if page, ok := h.abroadPage(nil); ok && page.Ready {
+		if hl := headline(page.Summary); hl != "" {
+			b.WriteString(`<p><a href="/abroad/">AI는 묻는 언어의 나라 브랜드를 많이 꼽아요</a>: ` + html.EscapeString(hl) + ` 같은 물건을 한국어와 일본어로 물어 GenRank.com 순위를 나란히 놓았어요.</p>`)
+		}
+	}
 	b.WriteString(`<p>입주일이나 입학일 같은 날짜를 정하면, 살 것을 언제까지 챙길지 날짜로 펼쳐 캘린더 파일로 내려받거나 구독할 수 있어요. 일정마다 그 주 AI가 가장 많이 추천한 브랜드가 적힙니다. 챙길 시점은 배송과 설치에 걸리는 시간을 생각해 Picker가 정한 권장값입니다.</p>`)
 	b.WriteString(`<h2>날짜를 정하고 캘린더에 넣기</h2><ul>`)
 	var moved []string

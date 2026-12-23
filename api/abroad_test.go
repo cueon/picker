@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -81,4 +82,14 @@ func TestAbroadWithoutTheFeatureStillAnswers(t *testing.T) {
 		t.Fatalf("status %d", rec.Code)
 	}
 	var _ = json.Marshal
+}
+
+func TestHomeFirstHTMLLeadsWithTheFinding(t *testing.T) {
+	h := abroadServer(fakeAbroad{"phone": jpEntry("2026-11-29", "パナソニック"), "ott": jpEntry("2026-11-29", "Netflix")})
+	body := get(t, h, "/").Body.String()
+	for _, want := range []string{`href="/abroad/"`, "AI는 묻는 언어의 나라 브랜드를 많이 꼽아요", "일본어로 물으면 1위가 일본 브랜드인 카테고리는 2개 중 1개"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("home first HTML lacks %q", want)
+		}
+	}
 }
