@@ -37,7 +37,7 @@ func pagesServer() http.Handler {
 func TestHomeHTMLAlreadyHoldsTheSituationsAndTheSource(t *testing.T) {
 	rec := get(t, pagesServer(), "/")
 	body := rec.Body.String()
-	for _, want := range []string{`id="prerender"`, `href="/situation/move/"`, "자취 시작", "영상 AI 1위: 넷플릭스", "https://www.genrank.com/en-us/c/movie", "이 브라우저에 저장", "캘린더 파일로 내려받거나 구독", "Picker가 정한 권장값", `rel="canonical" href="https://example.test/"`} {
+	for _, want := range []string{`id="prerender"`, `href="/situation/move/"`, "자취 시작", "영상 AI 1위: 넷플릭스", "https://www.genrank.com/en-us/c/movie", "이 브라우저에 저장", "캘린더 파일로 내려받거나 구독", "Picker가 정한 권장값", "같은 물건, 언어만 바꿨더니 AI의 1위가 달라졌어요", "이 차이를 쓰는 곳", `rel="canonical" href="https://example.test/"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("home HTML lacks %q", want)
 		}

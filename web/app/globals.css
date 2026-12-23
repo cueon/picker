@@ -397,3 +397,21 @@ main:has(input) ~ .prerender, main:has(.paper) ~ .prerender, main:has(.cards) ~ 
 .jp-answer { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--line); }
 .jp-label { font-size: .78rem; font-weight: 700; color: var(--accent-strong); margin-bottom: 2px; }
 .origin { margin-left: 6px; font-size: .76rem; color: var(--muted); }
+
+/* 언어를 바꿔 보는 첫 화면 */
+.flip { margin: 14px 0 6px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); display: grid; gap: 12px; }
+.flip-cats { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: inherit; font-size: .84rem; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--field); color: var(--ink); cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
+.flip-lang { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.seg { font: inherit; font-weight: 700; padding: 12px 8px; border: 0; background: var(--field); color: var(--muted); cursor: pointer; }
+.seg + .seg { border-left: 1px solid var(--line); }
+.seg[aria-pressed="true"] { background: var(--tint); color: var(--accent-strong); }
+.chip:focus-visible, .seg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.flip-picks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.flip-picks li { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 1rem; }
+.flip-picks li.first .flip-name { font-size: 1.45rem; font-weight: 800; letter-spacing: -.02em; }
+.flip-rank { font-size: .8rem; font-weight: 700; color: var(--muted); min-width: 2.2em; }
+.flip-note { margin: 0; font-weight: 700; color: var(--accent-strong); }
+.flip-src { margin: 0; font-size: .78rem; color: var(--muted); }
+.finding-sum { margin: 8px 0 0; font-size: .86rem; color: var(--muted); }

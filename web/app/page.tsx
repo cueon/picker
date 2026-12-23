@@ -8,7 +8,8 @@ import { SearchBox } from "@/components/SearchBox";
 import { StartPlan } from "@/components/StartPlan";
 import { ErrorBox, Loading } from "@/components/StateViews";
 import { type Abroad, type Status, getAbroad, getSituations, getStatus } from "@/lib/api";
-import { evidenceText, examples, homeText } from "@/lib/abroad";
+import { LanguageFlip } from "@/components/LanguageFlip";
+import { homeText } from "@/lib/abroad";
 import { loadBought } from "@/lib/bought";
 import { useLoad } from "@/lib/useLoad";
 
@@ -38,28 +39,25 @@ export default function Home() {
     <>
       <div className="hero">
         <h1>
-          뭐 사지?
+          같은 물건,
           <br />
-          <span className="accent">AI한테 물어봐요</span>
+          <span className="accent">언어만 바꿨더니 AI의 1위가 달라졌어요</span>
         </h1>
         <HeroArt className="hero-art" />
       </div>
-      <p className="lead">날짜를 정하면 살 것을 언제까지 챙길지 펼쳐서 캘린더에 넣어 드려요. 일정마다 그 주 AI 1위가 적혀요.</p>
+      <p className="lead">같은 물건을 한국어와 일본어로 AI에게 물은 GenRank.com 순위예요. 물건과 묻는 말을 눌러서 바꿔 보세요.</p>
 
       {abroad?.ready && (
-        <a className="finding-card" href="/abroad/">
-          <span className="finding-label">GenRank.com 데이터로 찾은 것</span>
-          <strong>AI는 묻는 언어의 나라 브랜드를 많이 꼽아요</strong>
-          <span>{homeText("한국어", "한국", abroad.summary.kr)}</span>
-          <span>{homeText("일본어", "일본", abroad.summary.jp)}</span>
-          <ul className="finding-evidence">
-            {examples(abroad.rows, 4).map((r) => (
-              <li key={r.key}>{evidenceText(r)}</li>
-            ))}
-          </ul>
-          <span className="count">카테고리 전체를 나란히 보기</span>
-        </a>
+        <>
+          <LanguageFlip rows={abroad.rows} />
+          <p className="finding-sum">
+            {homeText("한국어", "한국", abroad.summary.kr)}. {homeText("일본어", "일본", abroad.summary.jp)}.
+          </p>
+        </>
       )}
+
+      <h2 className="section">이 차이를 쓰는 곳</h2>
+      <p className="lead">일본어 1위는 일본에서 살 것을 고르는 데 쓰고, 날짜를 정하면 살 것을 언제까지 챙길지 캘린더에 넣어 드려요.</p>
 
       {list.data && <StartPlan situations={situations} />}
 
@@ -73,7 +71,7 @@ export default function Home() {
 
       {!searching && (
         <>
-          <h2 className="section">날짜를 정하고 캘린더에 넣기</h2>
+          <h2 className="section">살 것 정리하기</h2>
           {list.error ? (
             <ErrorBox message={list.error} onRetry={list.retryable ? list.retry : undefined} />
           ) : !list.data ? (
