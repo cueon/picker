@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { PlaceView } from "@/components/PlaceView";
 import { ErrorBox, Loading } from "@/components/StateViews";
 import { getPlaces } from "@/lib/api";
+import { eulReul } from "@/lib/josa";
 import { nearest } from "@/lib/nearest";
 import { useLoad } from "@/lib/useLoad";
 
@@ -53,8 +54,8 @@ export function TodayPick() {
         choose(got.item.slug);
         setNote(
           got.km > FAR_KM
-            ? `가까운 곳에 준비된 동네가 없어서 ${Math.round(got.km)}km 떨어진 ${got.item.name}을 보여 드려요.`
-            : `가장 가까운 ${got.item.name}을 골랐어요. 내 위치는 이 브라우저 안에서만 쓰고 서버로 보내지 않아요.`,
+            ? `가까운 곳에 준비된 동네가 없어서 ${Math.round(got.km)}km 떨어진 ${eulReul(got.item.name)} 보여 드려요.`
+            : `가장 가까운 ${eulReul(got.item.name)} 골랐어요. 내 위치는 이 브라우저 안에서만 쓰고 서버로 보내지 않아요.`,
         );
       },
       () => setNote("위치를 가져오지 못했어요. 목록에서 골라 주세요."),
