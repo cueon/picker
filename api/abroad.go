@@ -140,3 +140,47 @@ func (h *Handler) abroadSite() pageData {
 		body:  b.String(),
 	}
 }
+
+// abroadExamples picks the rows that show the finding best: those where the
+// Korean first place is a Korean brand and the Japanese first place a Japanese
+// one come first, then the rest in order.
+func abroadExamples(rows []abroad.Row, n int) []abroad.Row {
+	var out, rest []abroad.Row
+	for _, r := range rows {
+		if len(r.KR) == 0 || len(r.JP) == 0 {
+			continue
+		}
+		if r.KR[0].Origin == abroad.Korea && r.JP[0].Origin == abroad.Japan {
+			out = append(out, r)
+		} else {
+			rest = append(rest, r)
+		}
+	}
+	out = append(out, rest...)
+	if len(out) > n {
+		out = out[:n]
+	}
+	return out
+}
+
+// evidence lists the examples as items: "대형 가전: 한국어 1위 LG전자(한국), 일본어 1위 パナソニック(일본)".
+func evidence(rows []abroad.Row) string {
+	var b strings.Builder
+	for _, r := range rows {
+		b.WriteString("<li>" + html.EscapeString(r.Label) + ": 한국어 1위 " + html.EscapeString(r.KR[0].Name) + originNote(r.KR[0].Origin) +
+			", 일본어 1위 " + html.EscapeString(r.JP[0].Name) + originNote(r.JP[0].Origin) + "</li>")
+	}
+	return b.String()
+}
+
+func originNote(o abroad.Country) string {
+	switch o {
+	case abroad.Korea:
+		return "(한국 브랜드)"
+	case abroad.Japan:
+		return "(일본 브랜드)"
+	case abroad.Foreign:
+		return "(그 밖의 나라)"
+	}
+	return ""
+}

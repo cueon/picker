@@ -87,7 +87,7 @@ func TestAbroadWithoutTheFeatureStillAnswers(t *testing.T) {
 func TestHomeFirstHTMLLeadsWithTheFinding(t *testing.T) {
 	h := abroadServer(fakeAbroad{"phone": jpEntry("2026-11-29", "パナソニック"), "ott": jpEntry("2026-11-29", "Netflix")})
 	body := get(t, h, "/").Body.String()
-	for _, want := range []string{`href="/abroad/"`, "AI는 묻는 언어의 나라 브랜드를 많이 꼽아요", "일본어로 물으면 1위가 일본 브랜드인 카테고리는 2개 중 1개"} {
+	for _, want := range []string{`href="/abroad/"`, "AI는 묻는 언어의 나라 브랜드를 많이 꼽아요", "일본어로 물으면 1위가 일본 브랜드인 카테고리는 2개 중 1개", "스마트폰: 한국어 1위", "(한국 브랜드), 일본어 1위 パナソニック(일본 브랜드)"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("home first HTML lacks %q", want)
 		}

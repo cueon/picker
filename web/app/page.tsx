@@ -8,7 +8,7 @@ import { SearchBox } from "@/components/SearchBox";
 import { StartPlan } from "@/components/StartPlan";
 import { ErrorBox, Loading } from "@/components/StateViews";
 import { type Abroad, type Status, getAbroad, getSituations, getStatus } from "@/lib/api";
-import { homeText } from "@/lib/abroad";
+import { evidenceText, examples, homeText } from "@/lib/abroad";
 import { loadBought } from "@/lib/bought";
 import { useLoad } from "@/lib/useLoad";
 
@@ -52,7 +52,12 @@ export default function Home() {
           <strong>AI는 묻는 언어의 나라 브랜드를 많이 꼽아요</strong>
           <span>{homeText("한국어", "한국", abroad.summary.kr)}</span>
           <span>{homeText("일본어", "일본", abroad.summary.jp)}</span>
-          <span className="count">같은 물건을 두 나라 말로 물은 AI의 1위를 나란히 보기</span>
+          <ul className="finding-evidence">
+            {examples(abroad.rows, 4).map((r) => (
+              <li key={r.key}>{evidenceText(r)}</li>
+            ))}
+          </ul>
+          <span className="count">카테고리 전체를 나란히 보기</span>
         </a>
       )}
 

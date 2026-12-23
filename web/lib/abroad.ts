@@ -1,4 +1,4 @@
-import type { AbroadCount, Origin } from "./api";
+import type { AbroadCount, AbroadRow, Origin } from "./api";
 
 /** 국적 표시. 표에 없는 브랜드는 비워 둔다. */
 export function originText(o: Origin): string {
@@ -22,4 +22,17 @@ export function homeText(country: "한국어" | "일본어", brand: "한국" | "
 
 export function share(c: AbroadCount): number {
   return c.classified === 0 ? 0 : Math.round((c.home / c.classified) * 100);
+}
+
+/** 발견이 가장 잘 보이는 카테고리: 한국어 1위가 한국 브랜드이고 일본어 1위가 일본 브랜드인 것을 먼저, 나머지는 순서대로. */
+export function examples(rows: AbroadRow[], n: number): AbroadRow[] {
+  const both = (r: AbroadRow) => r.kr[0]?.origin === "KR" && r.jp[0]?.origin === "JP";
+  const usable = rows.filter((r) => r.kr.length > 0 && r.jp.length > 0);
+  return [...usable.filter(both), ...usable.filter((r) => !both(r))].slice(0, n);
+}
+
+/** "대형 가전: 한국어 1위 LG전자(한국 브랜드), 일본어 1위 パナソニック(일본 브랜드)" */
+export function evidenceText(r: AbroadRow): string {
+  const note = (o: Origin) => (o === "KR" ? "(한국 브랜드)" : o === "JP" ? "(일본 브랜드)" : o === "ETC" ? "(그 밖의 나라)" : "");
+  return `${r.label}: 한국어 1위 ${r.kr[0].name}${note(r.kr[0].origin)}, 일본어 1위 ${r.jp[0].name}${note(r.jp[0].origin)}`;
 }

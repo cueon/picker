@@ -392,3 +392,4 @@ main:has(input) ~ .prerender, main:has(.paper) ~ .prerender, main:has(.cards) ~ 
 .finding-label { font-size: .78rem; font-weight: 700; color: var(--accent-strong); }
 .finding-card strong { font-size: 1.1rem; letter-spacing: -.01em; }
 .finding-card span:not(.finding-label) { font-size: .92rem; }
+.finding-evidence { margin: 6px 0 2px; padding-left: 18px; display: grid; gap: 3px; font-size: .86rem; color: var(--ink); }
