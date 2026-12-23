@@ -39,20 +39,28 @@ export default function Home() {
     <>
       <div className="hero">
         <h1>
-          오늘 어디 가지?
+          뭐 사지?
           <br />
-          <span className="accent">날씨 보고 AI가 꼽은 동네 장소</span>
+          <span className="accent">AI한테 물어봐요</span>
         </h1>
         <HeroArt className="hero-art" />
       </div>
-      <p className="lead">
-        지금 날씨에 맞춰 우리 동네에서 AI 6곳이 많이 꼽은 카페, 스터디카페, 캠핑장, 골프장을 골라 드려요. 살 것은 아래에서 날짜로 정리해요.
-      </p>
+      <p className="lead">날짜를 정하면 살 것을 언제까지 챙길지 펼쳐서 캘린더에 넣어 드려요. 일정마다 그 주 AI 1위가 적혀요.</p>
 
-      <TodayPick />
-
-      <h2 className="section">살 것 정리하기</h2>
-      <p className="lead">입주일이나 입학일을 정하면 살 것을 언제까지 챙길지 캘린더에 넣어 드려요. 일정마다 그 주 AI 1위가 적혀요.</p>
+      {abroad?.ready && (
+        <a className="finding-card" href="/abroad/">
+          <span className="finding-label">GenRank.com 데이터로 찾은 것</span>
+          <strong>AI는 묻는 언어의 나라 브랜드를 많이 꼽아요</strong>
+          <span>{homeText("한국어", "한국", abroad.summary.kr)}</span>
+          <span>{homeText("일본어", "일본", abroad.summary.jp)}</span>
+          <ul className="finding-evidence">
+            {examples(abroad.rows, 4).map((r) => (
+              <li key={r.key}>{evidenceText(r)}</li>
+            ))}
+          </ul>
+          <span className="count">카테고리 전체를 나란히 보기</span>
+        </a>
+      )}
 
       {list.data && <StartPlan situations={situations} />}
 
@@ -66,6 +74,7 @@ export default function Home() {
 
       {!searching && (
         <>
+          <h2 className="section">날짜를 정하고 캘린더에 넣기</h2>
           {list.error ? (
             <ErrorBox message={list.error} onRetry={list.retryable ? list.retry : undefined} />
           ) : !list.data ? (
@@ -86,20 +95,14 @@ export default function Home() {
               ))}
             </div>
           )}
-          {abroad?.ready && (
-            <a className="finding-card" href="/abroad/">
-              <span className="finding-label">GenRank.com 데이터로 찾은 것</span>
-              <strong>AI는 묻는 언어의 나라 브랜드를 많이 꼽아요</strong>
-              <span>{homeText("한국어", "한국", abroad.summary.kr)}</span>
-              <span>{homeText("일본어", "일본", abroad.summary.jp)}</span>
-              <ul className="finding-evidence">
-                {examples(abroad.rows, 4).map((r) => (
-                  <li key={r.key}>{evidenceText(r)}</li>
-                ))}
-              </ul>
-              <span className="count">카테고리 전체를 나란히 보기</span>
-            </a>
-          )}
+          <a className="card quizcard" href="/abroad/">
+            <strong>AI도 자국 브랜드를 밀까요</strong>
+            <span>같은 물건을 한국어와 일본어로 물을 때 AI의 1위를 나란히 봐요</span>
+            <span className="count">나라별 비교</span>
+          </a>
+          <h2 className="section">오늘 어디 가지?</h2>
+          <p className="lead">동네를 고르면 지금 날씨에 맞춰 AI가 많이 꼽은 카페, 스터디카페, 캠핑장, 골프장을 보여 드려요.</p>
+          <TodayPick />
           <p className="hint">
             <a href="/quiz/">오늘의 AI 맞히기</a>
           </p>

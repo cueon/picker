@@ -51,7 +51,7 @@ function Kind({ kind, board, region }: { kind: PlaceKind; board: PlaceBoard; reg
         ))}
       </ol>
       <a className="srclink" href={genRankHref(kind.key)} target="_blank" rel="noopener noreferrer">
-        GenRank.com ↗
+        GenRank.com에서 이 카테고리 보기{board.week ? `, 측정 ${board.week}` : ""} ↗
       </a>
     </section>
   );

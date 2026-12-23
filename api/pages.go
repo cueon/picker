@@ -58,21 +58,20 @@ func (h *Handler) pageFor(r *http.Request) (pageData, bool) {
 	return pageData{}, false
 }
 
-const homeTitle = "Picker: 오늘 어디 가지, 뭐 사지? AI한테 물어봐요"
+const homeTitle = "Picker: 뭐 사지? AI한테 물어봐요"
 
 func (h *Handler) homePage() pageData {
 	st := h.State.Current()
 	var b strings.Builder
-	b.WriteString(`<h1>오늘 어디 가지? 날씨 보고 AI가 꼽은 동네 장소</h1>`)
-	b.WriteString(`<p>지금 날씨에 맞춰 우리 동네에서 AI 6곳이 많이 꼽은 카페, 스터디카페, 캠핑장, 골프장을 골라 드려요. 동네를 고르거나 "내 위치로 찾기"를 누르면 그 동네의 지금 날씨를 보고, 비나 눈, 추위나 더위, 센 바람에는 실내인 곳을, 날씨가 좋으면 야외인 곳을 먼저 보여 줍니다. 실내와 야외를 나눈 것과 이 기준은 Picker가 정했습니다. 내 위치는 이 브라우저 안에서만 쓰고 서버로 보내지 않습니다.</p>`)
-	b.WriteString(h.placeLinks())
+	b.WriteString(`<h1>` + html.EscapeString(homeTitle) + `</h1>`)
+	b.WriteString(`<p>이사, 입학, 캠핑처럼 살 게 많을 때 항목마다 AI가 가장 많이 추천한 브랜드를 영수증 모양 체크리스트로 보여 드려요.</p>`)
 	if page, ok := h.abroadPage(nil); ok && page.Ready {
 		if hl := headline(page.Summary); hl != "" {
 			b.WriteString(`<p><a href="/abroad/">AI는 묻는 언어의 나라 브랜드를 많이 꼽아요</a>: ` + html.EscapeString(hl) + ` 같은 물건을 한국어와 일본어로 물어 GenRank.com 순위를 나란히 놓았어요. 근거로 카테고리 몇 개를 보면 다음과 같습니다.</p><ul>` + evidence(abroadExamples(page.Rows, 4)) + `</ul><p>` + html.EscapeString(abroadCaveat) + `</p>`)
 		}
 	}
 	b.WriteString(`<p>입주일이나 입학일 같은 날짜를 정하면, 살 것을 언제까지 챙길지 날짜로 펼쳐 캘린더 파일로 내려받거나 구독할 수 있어요. 일정마다 그 주 AI가 가장 많이 추천한 브랜드가 적힙니다. 챙길 시점은 배송과 설치에 걸리는 시간을 생각해 Picker가 정한 권장값입니다.</p>`)
-	b.WriteString(`<h2>살 것 정리하기</h2><p>이사, 입학, 캠핑처럼 살 게 많을 때 항목마다 AI가 가장 많이 추천한 브랜드를 영수증 모양 체크리스트로 보여 드려요.</p><ul>`)
+	b.WriteString(`<h2>날짜를 정하고 캘린더에 넣기</h2><ul>`)
 	var moved []string
 	for _, sit := range h.Situations {
 		b.WriteString(`<li><a href="/situation/` + url.PathEscape(sit.ID) + `/">` + html.EscapeString(sit.Name) + `</a>: ` + html.EscapeString(sit.Desc))
@@ -100,6 +99,7 @@ func (h *Handler) homePage() pageData {
 		}
 		b.WriteString(`<h2>이번 주 달라진 것</h2><ul>` + strings.Join(moved, "") + `</ul>`)
 	}
+	b.WriteString(h.placeLinks())
 	b.WriteString(`<p><a href="/quiz/">오늘의 AI 맞히기</a></p>`)
 	b.WriteString(`<p>체크리스트의 항목을 샀다고 표시하면 이 브라우저에 저장되어, 다음에 열어도 이어서 볼 수 있고 주가 바뀐 뒤 다시 열면 바뀐 1위도 알려 드려요.</p>`)
 	b.WriteString(`<p>물건, 카테고리, 브랜드를 검색하면 AI가 많이 추천한 순서로 보여 드려요.`)
