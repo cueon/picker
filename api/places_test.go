@@ -123,3 +123,24 @@ func TestWithoutPlacesTheRoutesStillAnswer(t *testing.T) {
 		t.Fatalf("status %d out %v", rec.Code, out)
 	}
 }
+
+func TestHomeFirstHTMLSaysWhatItDoesAndLinksTheRegions(t *testing.T) {
+	h := placesServer(fakePlaces{
+		placesync.Key("seoul-seocho", "places-cafes"):     board("q", "이로 (EERO)"),
+		placesync.Key("seoul-seocho", "places-campsites"): board("q", "캠핑 하나"),
+		placesync.Key("jeju", "places-cafes"):             {Board: place.Board{Venues: []place.Venue{}}},
+	})
+	h.Situations = nil
+	body := get(t, h.Routes(), "/").Body.String()
+	for _, want := range []string{
+		"오늘 어디 가지? 날씨 보고 AI가 꼽은 동네 장소", "실내인 곳을, 날씨가 좋으면 야외인 곳을 먼저", "Picker가 정했습니다", "서버로 보내지 않습니다",
+		`<a href="/place/seoul-seocho/">서울 서초구</a>: 카페 이로 (EERO), 캠핑장 캠핑 하나`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("home first HTML lacks %q", want)
+		}
+	}
+	if strings.Contains(body, "/place/jeju/") {
+		t.Errorf("a region without places must not be linked")
+	}
+}

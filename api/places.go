@@ -184,3 +184,29 @@ func (h *Handler) placeSlugs() []string {
 	sort.Strings(out)
 	return out
 }
+
+// placeLinks lists the regions with places, each with the first place of every
+// kind, for the first HTML of the home page. Empty until boards are stored.
+func (h *Handler) placeLinks() string {
+	slugs := h.placeSlugs()
+	if len(slugs) == 0 {
+		return ""
+	}
+	order := map[string]int{}
+	for i, r := range h.Regions {
+		order[r.Slug] = i
+	}
+	sort.Slice(slugs, func(i, j int) bool { return order[slugs[i]] < order[slugs[j]] })
+	var b strings.Builder
+	b.WriteString(`<h2>동네별 AI 추천 장소</h2><ul>`)
+	for _, slug := range slugs {
+		reg, _ := h.region(slug)
+		var firsts []string
+		for _, v := range h.boardsOf(slug) {
+			firsts = append(firsts, v.Kind.Label+" "+v.Board.Venues[0].Name)
+		}
+		b.WriteString(`<li><a href="/place/` + url.PathEscape(slug) + `/">` + html.EscapeString(reg.Name) + `</a>: ` + html.EscapeString(strings.Join(firsts, ", ")) + `</li>`)
+	}
+	b.WriteString(`</ul>`)
+	return b.String()
+}
